@@ -1,0 +1,31 @@
+# N22 - every param outside the accepted set is rejected (annex N22)
+scenario: eieiai-neg-N22-sc-params
+profile: eieiai
+source: protocol/ebb-commands.md 3.2b, 5.3 (N22; DEC8 + DEC6)
+precondition: the accepted set is {4,5,6,7,11,12} - everything else errors,
+precondition: including stock's slew param SC,10 (EIEIAI DIVERGENCE, matrix 3.2b)
+
+--> SC,1,1\r
+<-- unknown CMD\r\n
+
+--> SC,2,0\r
+<-- unknown CMD\r\n
+
+--> SC,8,8\r
+<-- unknown CMD\r\n
+
+--> SC,9,3\r
+<-- unknown CMD\r\n
+
+--> SC,10,50\r
+<-- unknown CMD\r\n
+
+--> SC,13,1\r
+<-- unknown CMD\r\n
+
+--> SC,0,0\r
+<-- unknown CMD\r\n
+
+--> SC,255,0\r
+<-- unknown CMD\r\n
+

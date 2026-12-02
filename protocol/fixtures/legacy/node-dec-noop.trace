@@ -1,0 +1,15 @@
+# ND - the mirror no-op bug (matrix 4.4)
+scenario: legacy-node-dec-noop
+profile: legacy
+source: protocol/ebb-commands.md 4.4 (FI:75-83, EP 4, DEC9)
+precondition: same bug family as NI; still ACKs
+
+--> SN,5\r
+<-- OK\r\n
+
+--> ND\r
+<-- OK\r\n
+
+--> QN\r
+<-- 5\r\nOK\r\n
+

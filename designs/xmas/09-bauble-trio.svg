@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 130" width="188.5mm" height="68.1mm">
+  <g transform="translate(0,5)">
+  <line x1="45" y1="10" x2="45" y2="36" stroke="#111827" stroke-width="0.5"/>
+  <rect x="40" y="34" width="10" height="6" fill="#111827" stroke="#111827" stroke-width="0.4"/>
+  <circle cx="45" cy="64" r="24" fill="none" stroke="#ef4444" stroke-width="0.7"/>
+  <line x1="23" y1="64" x2="67" y2="64" stroke="#ef4444" stroke-width="0.5"/>
+  <line x1="135" y1="10" x2="135" y2="36" stroke="#111827" stroke-width="0.5"/>
+  <rect x="130" y="34" width="10" height="6" fill="#111827" stroke="#111827" stroke-width="0.4"/>
+  <circle cx="135" cy="64" r="24" fill="none" stroke="#3b82f6" stroke-width="0.7"/>
+  <line x1="113" y1="64" x2="157" y2="64" stroke="#3b82f6" stroke-width="0.5"/>
+  <line x1="225" y1="10" x2="225" y2="36" stroke="#111827" stroke-width="0.5"/>
+  <rect x="220" y="34" width="10" height="6" fill="#111827" stroke="#111827" stroke-width="0.4"/>
+  <circle cx="225" cy="64" r="24" fill="none" stroke="#f59e0b" stroke-width="0.7"/>
+  <line x1="203" y1="64" x2="247" y2="64" stroke="#f59e0b" stroke-width="0.5"/>
+  <line x1="315" y1="10" x2="315" y2="36" stroke="#111827" stroke-width="0.5"/>
+  <rect x="310" y="34" width="10" height="6" fill="#111827" stroke="#111827" stroke-width="0.4"/>
+  <circle cx="315" cy="64" r="24" fill="none" stroke="#ef4444" stroke-width="0.7"/>
+  <line x1="293" y1="64" x2="337" y2="64" stroke="#ef4444" stroke-width="0.5"/>
+  </g>
+</svg>

@@ -1,0 +1,14 @@
+# motor enable/disable (matrix 3.2)
+scenario: ebb-em-enable
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 3.2 (E2 EM)
+timing: EM is FIFO-queued on >=2.8.0 and immediate on <=2.7.0 - the field
+timing: range spans both; this scenario does not depend on the difference
+
+--> EM,1,1\r
+<-- OK\r\n
+
+--> EM,0,0\r
+<-- OK\r\n
+

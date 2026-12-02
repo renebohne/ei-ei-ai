@@ -1,0 +1,13 @@
+# ES,1 - the v2.8.0+ DisableMotors form (matrix 3.9)
+scenario: ebb-es-v280
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 3.9 (E2 ES)
+precondition: firmware v2.8.0+ only - the field range 2.6.x-2.8.x spans the change;
+precondition: the WebUI sends bare ES on ebb and never ES,1
+notes: response bytes identical to bare ES; the motors-disabled effect is not
+notes: observable through the pinned query set
+
+--> ES,1\r
+<-- 0,0,0,0,0\n\rOK\r\n
+

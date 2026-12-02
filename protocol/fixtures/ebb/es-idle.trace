@@ -1,0 +1,11 @@
+# e-stop at idle (matrix 3.9)
+scenario: ebb-es-idle
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 3.9 (E2 ES doc-quoted)
+precondition: idle - no motion executing or queued
+notes: data line ends LF-CR; motors stay energized
+
+--> ES\r
+<-- 0,0,0,0,0\n\rOK\r\n
+

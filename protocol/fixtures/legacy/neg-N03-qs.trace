@@ -1,0 +1,8 @@
+# N3 - QS is not registered (annex N3)
+scenario: legacy-neg-N03-qs
+profile: legacy
+source: protocol/ebb-commands.md 4.1, 5.2 (N3; FI:3-18)
+
+--> QS\r
+<-- unknown CMD\r\n
+

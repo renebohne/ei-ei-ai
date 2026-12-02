@@ -1,0 +1,9 @@
+# zero-step SM enqueues a Delay action (matrix 3.6)
+scenario: eieiai-sm-delay
+profile: eieiai
+source: protocol/ebb-commands.md 3.6 (DEC5 + plan 5.2)
+timing: enqueued Delay(500 ms); the parser stays live (contrast legacy's dead window)
+
+--> SM,500,0,0\r
+<-- OK\r\n
+

@@ -1,0 +1,9 @@
+# N23 - SC,4 without a value is rejected, never silence (annex N23)
+scenario: eieiai-neg-N23-sc-missing-value
+profile: eieiai
+source: protocol/ebb-commands.md 5.3 (N23; DEC6)
+precondition: known command, missing value - deliberate divergence from legacy N9
+
+--> SC,4\r
+<-- unknown CMD\r\n
+

@@ -1,0 +1,26 @@
+{
+  "version": "0.1",
+  "generatedAt": "2026-12-02T18:23:34.354Z",
+  "boards": [
+    {
+      "id": "uno",
+      "name": "Arduino Uno + CNC Shield v3",
+      "mcu": "atmega328p",
+      "protocol": "stk500v1",
+      "baud": 115200,
+      "file": "eieiai-uno.hex",
+      "size": 63746,
+      "sha256": "b0eac76f266aff1592d119de7f670a5dfa74b7f533993a1079488e09e8bbb8fe"
+    },
+    {
+      "id": "megapi",
+      "name": "Makeblock MegaPi (ATmega2560)",
+      "mcu": "atmega2560",
+      "protocol": "stk500v2",
+      "baud": 115200,
+      "file": "eieiai-megapi.hex",
+      "size": 105555,
+      "sha256": "02647989ba3a89d09bb9ff5fb78996392c781f887f166464d41aa2c720e47b88"
+    }
+  ]
+}

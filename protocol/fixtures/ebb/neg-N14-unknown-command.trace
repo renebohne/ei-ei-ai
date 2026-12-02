@@ -1,0 +1,12 @@
+# N14 - unknown command probe (matrix 5.1 / annex N14)
+scenario: ebb-neg-N14-unknown-command
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 5.1 (N14; E2 Introduction delegates error style to UBW)
+precondition: exact code and text are UBW-derived and undocumented in E2 (D9);
+precondition: hosts classify any line whose first byte is ! as an error and
+precondition: never string-match the text (matrix 2.3)
+
+--> ZZ\r
+<-- !8 Err:Unknown command 'ZZ'\r\n
+

@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Ei-Ei-Ai example design: "Yule Ribbon" christmas ball
+  ====================================================
+
+  A wrap-around band for a glass or plastic ornament ball. Read top to
+  bottom: a ring of gold sparkle stars and pine snowflakes near the
+  crown, a full-width crimson ribbon with gold stripes and a star
+  medallion at the equator, two hanging ornament balls, and light snow
+  toward the base. Three stroke colors, three pens.
+
+  Ei-Ei-Ai example design — MIT license. Hand-authored, no generator.
+
+  Palette (strokes are pens):
+    crimson     #a3282e  pen 1
+    pine green  #2e5b3f  pen 2
+    gold        #c9962a  pen 3
+  Fills (ignored by the v1 plotter, hatched automatically in M3):
+    ball A      #a3282e
+    ball B      #c9962a
+
+  Supported elements used: svg, g, path, circle, rect, line, polygon.
+
+  Which element demonstrates which import rule:
+  · Full-width wrap: the ribbon border lines run x=0 to x=1200 and the
+    gold stripes repeat on an 80-unit rhythm, so the band closes
+    cleanly at the seam when the design wraps the ball (ids:
+    ribbon-top, ribbon-bottom, ribbon-stripes).
+  · style attribute: id="band-star" carries style="stroke:…", the form
+    real Figma or Illustrator exports emit.
+  · Group-inherited stroke: the paths inside id="sparkles" and
+    id="flakes" are unstyled and inherit the group stroke; in
+    id="ornament-a" and id="ornament-b" every part inherits it and
+    each ball adds only a local fill; same for id="snow-base".
+  · Presentation attributes: border lines, stripes, snow trios.
+  · Fills for M3: the two ornament balls carry fill="…" with a
+    comment at each shape.
+  · Nested transforms: sparkles, snowflakes and the base snowflake sit
+    in translate() groups and use local coordinates.
+  · Pen-travel margin: nothing is drawn above y=20 or below y=380.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="600" height="200"
+     fill="none" stroke-linecap="round" stroke-linejoin="round">
+
+  <!-- Crown ring: gold sparkles. The paths carry no stroke of their
+       own; they inherit it from the group. -->
+  <g id="sparkles" stroke="#c9962a" stroke-width="3">
+    <g transform="translate(75,70)">
+      <path d="M0,-9 L2.2,-2.2 L9,0 L2.2,2.2 L0,9 L-2.2,2.2 L-9,0 L-2.2,-2.2 Z"/>
+    </g>
+    <g transform="translate(375,88)">
+      <path d="M0,-6.5 L1.6,-1.6 L6.5,0 L1.6,1.6 L0,6.5 L-1.6,1.6 L-6.5,0 L-1.6,-1.6 Z"/>
+    </g>
+    <g transform="translate(675,64)">
+      <path d="M0,-9 L2.2,-2.2 L9,0 L2.2,2.2 L0,9 L-2.2,2.2 L-9,0 L-2.2,-2.2 Z"/>
+    </g>
+    <g transform="translate(975,82)">
+      <path d="M0,-6.5 L1.6,-1.6 L6.5,0 L1.6,1.6 L0,6.5 L-1.6,1.6 L-6.5,0 L-1.6,-1.6 Z"/>
+    </g>
+  </g>
+
+  <!-- Crown ring: pine snowflakes, a touch thinner than the rest. -->
+  <g id="flakes" stroke="#2e5b3f" stroke-width="2.5">
+    <g transform="translate(225,82)">
+      <path d="M0,-16 L0,16 M-13.9,-8 L13.9,8 M-13.9,8 L13.9,-8"/>
+      <path d="M0,-10 L3,-14 M0,-10 L-3,-14 M8.7,-5 L10.6,-9.6 M8.7,-5 L13.6,-4.4 M8.7,5 L10.6,9.6 M8.7,5 L13.6,4.4 M0,10 L3,14 M0,10 L-3,14 M-8.7,5 L-10.6,9.6 M-8.7,5 L-13.6,4.4 M-8.7,-5 L-10.6,-9.6 M-8.7,-5 L-13.6,-4.4"/>
+    </g>
+    <g transform="translate(525,70)">
+      <path d="M0,-16 L0,16 M-13.9,-8 L13.9,8 M-13.9,8 L13.9,-8"/>
+      <path d="M0,-10 L3,-14 M0,-10 L-3,-14 M8.7,-5 L10.6,-9.6 M8.7,-5 L13.6,-4.4 M8.7,5 L10.6,9.6 M8.7,5 L13.6,4.4 M0,10 L3,14 M0,10 L-3,14 M-8.7,5 L-10.6,9.6 M-8.7,5 L-13.6,4.4 M-8.7,-5 L-10.6,-9.6 M-8.7,-5 L-13.6,-4.4"/>
+    </g>
+    <g transform="translate(825,90)">
+      <path d="M0,-16 L0,16 M-13.9,-8 L13.9,8 M-13.9,8 L13.9,-8"/>
+      <path d="M0,-10 L3,-14 M0,-10 L-3,-14 M8.7,-5 L10.6,-9.6 M8.7,-5 L13.6,-4.4 M8.7,5 L10.6,9.6 M8.7,5 L13.6,4.4 M0,10 L3,14 M0,10 L-3,14 M-8.7,5 L-10.6,9.6 M-8.7,5 L-13.6,4.4 M-8.7,-5 L-10.6,-9.6 M-8.7,-5 L-13.6,-4.4"/>
+    </g>
+    <g transform="translate(1125,74)">
+      <path d="M0,-16 L0,16 M-13.9,-8 L13.9,8 M-13.9,8 L13.9,-8"/>
+      <path d="M0,-10 L3,-14 M0,-10 L-3,-14 M8.7,-5 L10.6,-9.6 M8.7,-5 L13.6,-4.4 M8.7,5 L10.6,9.6 M8.7,5 L13.6,4.4 M0,10 L3,14 M0,10 L-3,14 M-8.7,5 L-10.6,9.6 M-8.7,5 L-13.6,4.4 M-8.7,-5 L-10.6,-9.6 M-8.7,-5 L-13.6,-4.4"/>
+    </g>
+  </g>
+
+  <!-- Full-width ribbon. The border lines close into rings when the
+       design wraps the ball; the stripes share one path and repeat on
+       an 80-unit rhythm that tiles across the seam. The stripe behind
+       the star medallion is left out to give it a clear window. -->
+  <line id="ribbon-top" x1="0" y1="180" x2="1200" y2="180" stroke="#a3282e" stroke-width="3"/>
+  <line id="ribbon-bottom" x1="0" y1="220" x2="1200" y2="220" stroke="#a3282e" stroke-width="3"/>
+  <path id="ribbon-stripes" stroke="#c9962a" stroke-width="3" d="M20,180 L50,220
+    M100,180 L130,220 M180,180 L210,220 M260,180 L290,220 M340,180 L370,220
+    M420,180 L450,220 M500,180 L530,220 M660,180 L690,220 M740,180 L770,220
+    M820,180 L850,220 M900,180 L930,220 M980,180 L1010,220 M1060,180 L1090,220
+    M1140,180 L1170,220"/>
+  <!-- Star medallion in the ribbon window. Its stroke comes from a
+       style attribute, the form real exports emit. -->
+  <polygon id="band-star" style="stroke:#c9962a;stroke-width:3;fill:none"
+           points="600,184 595.9,194.3 584.8,195.1 593.3,202.2 590.6,212.9 600,207 609.4,212.9 606.7,202.2 615.2,195.1 604.1,194.3"/>
+
+  <!-- Hanging ornaments. Cap, cord and ball all inherit the group
+       stroke; each ball adds only a local fill. -->
+  <g id="ornament-a" stroke="#a3282e" stroke-width="3">
+    <line x1="315" y1="220" x2="315" y2="249"/>
+    <rect x="309" y="249" width="12" height="7"/>
+    <!-- Fill demo: ignored by the v1 plotter (strokes only); M3
+         hatches this ball in crimson #a3282e. -->
+    <circle cx="315" cy="278" r="22" fill="#a3282e"/>
+  </g>
+  <g id="ornament-b" stroke="#c9962a" stroke-width="3">
+    <line x1="885" y1="220" x2="885" y2="253"/>
+    <rect x="879" y="253" width="12" height="7"/>
+    <!-- Fill demo: ignored by the v1 plotter; M3 hatches this ball in
+         gold #c9962a. -->
+    <circle cx="885" cy="279" r="19" fill="#c9962a"/>
+  </g>
+
+  <!-- Snow toward the base: crimson trios with presentation-attribute
+       strokes, and one pine snowflake inheriting its group stroke. -->
+  <circle cx="150" cy="329" r="3" stroke="#a3282e" stroke-width="3"/>
+  <circle cx="144" cy="339" r="3" stroke="#a3282e" stroke-width="3"/>
+  <circle cx="156" cy="339" r="3" stroke="#a3282e" stroke-width="3"/>
+  <circle cx="450" cy="324" r="3" stroke="#a3282e" stroke-width="3"/>
+  <circle cx="444" cy="334" r="3" stroke="#a3282e" stroke-width="3"/>
+  <circle cx="456" cy="334" r="3" stroke="#a3282e" stroke-width="3"/>
+  <circle cx="750" cy="332" r="3" stroke="#a3282e" stroke-width="3"/>
+  <circle cx="744" cy="342" r="3" stroke="#a3282e" stroke-width="3"/>
+  <circle cx="756" cy="342" r="3" stroke="#a3282e" stroke-width="3"/>
+  <circle cx="1050" cy="326" r="3" stroke="#a3282e" stroke-width="3"/>
+  <circle cx="1044" cy="336" r="3" stroke="#a3282e" stroke-width="3"/>
+  <circle cx="1056" cy="336" r="3" stroke="#a3282e" stroke-width="3"/>
+  <g id="snow-base" transform="translate(600,342)" stroke="#2e5b3f" stroke-width="2.5">
+    <path d="M0,-16 L0,16 M-13.9,-8 L13.9,8 M-13.9,8 L13.9,-8"/>
+    <path d="M0,-10 L3,-14 M0,-10 L-3,-14 M8.7,-5 L10.6,-9.6 M8.7,-5 L13.6,-4.4 M8.7,5 L10.6,9.6 M8.7,5 L13.6,4.4 M0,10 L3,14 M0,10 L-3,14 M-8.7,5 L-10.6,9.6 M-8.7,5 L-13.6,4.4 M-8.7,-5 L-10.6,-9.6 M-8.7,-5 L-13.6,-4.4"/>
+  </g>
+
+</svg>

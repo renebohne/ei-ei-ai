@@ -1,0 +1,10 @@
+# QB - always 0, buttons compiled out (matrix 4.9)
+scenario: legacy-qb-button
+profile: legacy
+source: protocol/ebb-commands.md 4.9 (FI:32-36, ED:45-47, EP 7/9)
+precondition: buttons are compiled out by default (pin conflict with the rotation
+precondition: step pin) - QB always reports 0; the clear-after-read is moot
+
+--> QB\r
+<-- 0\r\nOK\r\n
+

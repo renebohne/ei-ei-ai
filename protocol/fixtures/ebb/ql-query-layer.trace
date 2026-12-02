@@ -1,0 +1,14 @@
+# QL - query layer after SL,4 (matrix 4.8)
+scenario: ebb-ql-query-layer
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 4.8 (E2 QL doc-quoted example)
+precondition: after SL,4
+notes: data line ends CR-LF
+
+--> SL,4\r
+<-- OK\r\n
+
+--> QL\r
+<-- 4\r\nOK\r\n
+

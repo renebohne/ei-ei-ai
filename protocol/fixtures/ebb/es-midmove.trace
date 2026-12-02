@@ -1,0 +1,22 @@
+# e-stop mid-move - the doc-quoted packet (matrix 3.9)
+scenario: ebb-es-midmove
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 3.9 (E2 ES doc-quoted example packet)
+precondition: preconditions for the doc-quoted packet pinned by issue 003:
+precondition: the first SM executes with no steps landed (ES sent at motion
+precondition: start, sim-time frozen at 0), the second SM sits in the FIFO
+precondition: (fifo steps 50 and 1200) - the counts are chosen so the exact
+precondition: doc bytes 1,50,1200,18634,9848 are reproduced at a t=0 stop
+
+--> SM,60000,18634,9848\r
+<-- OK\r\n
+
+--> SM,60000,50,1200\r
+<-- OK\r\n
+
+@advance-time 0
+
+--> ES\r
+<-- 1,50,1200,18634,9848\n\rOK\r\n
+

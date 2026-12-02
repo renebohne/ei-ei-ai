@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120" width="360mm" height="120mm">
+  <polygon points="30,20 52,60 30,100 8,60" fill="#3b82f6" stroke="#111827" stroke-width="0.5"/>
+  <polygon points="30,38 41,60 30,82 19,60" fill="#f59e0b" stroke="#111827" stroke-width="0.5"/>
+  <polygon points="90,20 112,60 90,100 68,60" fill="#3b82f6" stroke="#111827" stroke-width="0.5"/>
+  <polygon points="90,38 101,60 90,82 79,60" fill="#f59e0b" stroke="#111827" stroke-width="0.5"/>
+  <polygon points="150,20 172,60 150,100 128,60" fill="#3b82f6" stroke="#111827" stroke-width="0.5"/>
+  <polygon points="150,38 161,60 150,82 139,60" fill="#f59e0b" stroke="#111827" stroke-width="0.5"/>
+  <polygon points="210,20 232,60 210,100 188,60" fill="#3b82f6" stroke="#111827" stroke-width="0.5"/>
+  <polygon points="210,38 221,60 210,82 199,60" fill="#f59e0b" stroke="#111827" stroke-width="0.5"/>
+  <polygon points="270,20 292,60 270,100 248,60" fill="#3b82f6" stroke="#111827" stroke-width="0.5"/>
+  <polygon points="270,38 281,60 270,82 259,60" fill="#f59e0b" stroke="#111827" stroke-width="0.5"/>
+  <polygon points="330,20 352,60 330,100 308,60" fill="#3b82f6" stroke="#111827" stroke-width="0.5"/>
+  <polygon points="330,38 341,60 330,82 319,60" fill="#f59e0b" stroke="#111827" stroke-width="0.5"/>
+</svg>

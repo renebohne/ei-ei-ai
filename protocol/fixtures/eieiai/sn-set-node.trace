@@ -1,0 +1,11 @@
+# SN - unsigned 32-bit, accept at the bound (matrix 4.5)
+scenario: eieiai-sn-set-node
+profile: eieiai
+source: protocol/ebb-commands.md 4.5 (DEC9)
+
+--> SN,42\r
+<-- OK\r\n
+
+--> SN,4294967295\r
+<-- OK\r\n
+

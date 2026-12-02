@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 019 fixture: circle r=30 at (50,50). Outline starts at the 3 o'clock
+     point (80,50) per SVG 1.1 section 9.3 and is closed. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="30" stroke="#f00"/>
+</svg>

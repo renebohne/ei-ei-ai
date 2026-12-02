@@ -1,0 +1,11 @@
+# ES at idle - immediate, queue-clearing (matrix 3.9)
+scenario: eieiai-es-idle
+profile: eieiai
+source: protocol/ebb-commands.md 3.9 (DEC2, plan 5.8)
+precondition: idle - no motion executing or queued
+notes: safety invariant - immediate and queue-clearing; five values mirror the v2.x
+notes: field order, framing uniform; motor power state unchanged (DEC22)
+
+--> ES\r
+<-- 0,0,0,0,0\r\nOK\r\n
+

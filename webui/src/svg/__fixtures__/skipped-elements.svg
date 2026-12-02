@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 019 fixture: the three real-world offenders users actually hit —
+     <text>, <image>, <use> — plus one unknown element. Expected skip
+     report (sorted by tag, counts aggregated):
+     image(unsupported) text(unsupported) use(unsupported)
+     weirdthing(unsupported) — the <tspan> inside <text> is NOT reported
+     separately: an unsupported element skips its whole subtree.
+     The one drawable line imports normally. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <text x="10" y="10">hello<tspan>world</tspan></text>
+  <image x="20" y="20" width="10" height="10" href="fixture://not-real.png"/>
+  <use href="#missing"/>
+  <weirdthing foo="1"/>
+  <line x1="30" y1="30" x2="40" y2="40" stroke="#abc"/>
+</svg>

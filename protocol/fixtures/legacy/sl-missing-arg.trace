@@ -1,0 +1,8 @@
+# SL with no args (matrix 4.7)
+scenario: legacy-sl-missing-arg
+profile: legacy
+source: protocol/ebb-commands.md 4.7 (FI:52-53)
+
+--> SL\r
+<-- unknown CMD\r\n
+

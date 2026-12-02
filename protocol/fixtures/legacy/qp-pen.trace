@@ -1,0 +1,19 @@
+# QP at boot and the stale-after-SC,5 quirk (matrix 3.5, 3.2b interaction)
+scenario: legacy-qp-pen
+profile: legacy
+source: protocol/ebb-commands.md 3.5, 3.2b (FI:22-30, FI:231, EP 9)
+precondition: boot - penState==penUpPos (52 deg), so QP reports 1
+precondition: the stale-compare quirk needs penUpPos to MOVE, so issue 003 pins
+precondition: SC,5,7000 (penUpPos := 7 deg) - the pen is physically still up at
+precondition: 52 deg but the compare goes stale and QP reports 0;
+precondition: hosts must re-issue SP after any SC,5 (EP 9)
+
+--> QP\r
+<-- 1\r\nOK\r\n
+
+--> SC,5,7000\r
+<-- OK\r\n
+
+--> QP\r
+<-- 0\r\nOK\r\n
+

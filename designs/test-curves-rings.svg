@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 150" width="300mm" height="150mm">
+  <!-- Concentric rings + wave curve for curve-flattening and pen-tip width inspection -->
+  <circle cx="75" cy="75" r="45" fill="none" stroke="#111827" stroke-width="0.5"/>
+  <circle cx="75" cy="75" r="30" fill="none" stroke="#111827" stroke-width="0.5"/>
+  <circle cx="75" cy="75" r="15" fill="none" stroke="#111827" stroke-width="0.5"/>
+  <path d="M 140 75 Q 175 20, 210 75 T 280 75" fill="none" stroke="#3b82f6" stroke-width="0.5"/>
+  <path d="M 140 95 Q 175 40, 210 95 T 280 95" fill="none" stroke="#ef4444" stroke-width="0.5"/>
+</svg>

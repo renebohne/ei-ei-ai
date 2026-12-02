@@ -1,0 +1,9 @@
+# QS at boot (matrix 4.1, 2.2)
+scenario: eieiai-qs-boot
+profile: eieiai
+source: protocol/ebb-commands.md 4.1, 2.2 (DEC18)
+precondition: boot - int32 positions zeroed
+
+--> QS\r
+<-- 0,0\r\nOK\r\n
+

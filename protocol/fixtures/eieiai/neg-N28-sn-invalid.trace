@@ -1,0 +1,19 @@
+# N28 - out-of-range, negative, malformed, missing SN values (annex N28)
+scenario: eieiai-neg-N28-sn-invalid
+profile: eieiai
+source: protocol/ebb-commands.md 4.5, 5.3, 5.4 (N28; DEC9 + DEC6)
+precondition: the counter is unsigned 32-bit; rejected, no atoi-to-zero fudge
+notes: the bare SN probe is the matrix 5.4 missing-argument row
+
+--> SN,4294967296\r
+<-- unknown CMD\r\n
+
+--> SN,-1\r
+<-- unknown CMD\r\n
+
+--> SN,abc\r
+<-- unknown CMD\r\n
+
+--> SN\r
+<-- unknown CMD\r\n
+

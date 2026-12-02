@@ -1,0 +1,10 @@
+# N26 - the DisableMotors arg is dropped in v1 (annex N26)
+scenario: eieiai-neg-N26-es-arg
+profile: eieiai
+source: protocol/ebb-commands.md 3.9, 5.3 (N26; DEC2 + DEC12 + DEC6)
+precondition: ES,1 is malformed - v1 drops the DisableMotors arg (DEC2); the WebUI
+precondition: may follow a bare ES with EM,0 when freewheel is wanted (DEC22)
+
+--> ES,1\r
+<-- unknown CMD\r\n
+

@@ -1,0 +1,21 @@
+# QG mid-move - PEN+CMD+MTR1+MTR2+FIFO (matrix 3.8)
+scenario: eieiai-qg-midmove
+profile: eieiai
+source: protocol/ebb-commands.md 3.8 (DEC1)
+precondition: pen up, a two-axis SM executing, two SMs queued
+timing: QG issued 100 ms into the executing move (sim-time controlled)
+
+--> SM,1000,400,-766\r
+<-- OK\r\n
+
+--> SM,1000,300,0\r
+<-- OK\r\n
+
+--> SM,1000,0,300\r
+<-- OK\r\n
+
+@advance-time 100
+
+--> QG\r
+<-- 1F\r\nOK\r\n
+

@@ -1,0 +1,18 @@
+# QL after SL,4 and SL,999 (matrix 4.8)
+scenario: legacy-ql-query-layer
+profile: legacy
+source: protocol/ebb-commands.md 4.8 (FI:38-41)
+precondition: after SL,4 and after SL,999 - demonstrates the unrestricted stored range
+
+--> SL,4\r
+<-- OK\r\n
+
+--> QL\r
+<-- 4\r\nOK\r\n
+
+--> SL,999\r
+<-- OK\r\n
+
+--> QL\r
+<-- 999\r\nOK\r\n
+

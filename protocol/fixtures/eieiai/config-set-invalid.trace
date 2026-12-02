@@ -1,0 +1,8 @@
+# JSON management channel: config.set rejects invalid config atomically
+scenario: eieiai-config-set-invalid
+profile: eieiai
+channel: json
+source: protocol/json-channel.md 2.4
+
+--> {"cmd":"config.set","persist":true,"config":{"eggAxis":"motor1","motor1":{"stepsPerRev":0,"microstepping":16,"invertDirection":false,"pins":{"step":"D0","dir":"D5","enable":"D8"}}}}\n
+<-- {"ok":false,"cmd":"config.set","error":"invalid_config","detail":"stepsPerRev must be > 0 and UART pin D0 is reserved"}\r\n

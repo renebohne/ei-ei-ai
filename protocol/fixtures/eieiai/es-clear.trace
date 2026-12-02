@@ -1,0 +1,8 @@
+# JSON management channel: explicit ESTOP clear primitive (issue 051)
+scenario: eieiai-es-clear
+profile: eieiai
+channel: json
+source: protocol/json-channel.md 2.6
+
+--> {"cmd":"es.clear"}\n
+<-- {"ok":true,"cmd":"es.clear","state":"IDLE"}\r\n

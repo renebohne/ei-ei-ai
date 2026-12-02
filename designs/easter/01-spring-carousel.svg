@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Ei-Ei-Ai example design: "Spring Carousel" easter egg
+  ====================================================
+
+  A wrap-around spring band for a chicken egg. Read top to bottom: a
+  light confetti ring near the crown, a carousel of daisies, dot trios
+  and a friendly chick around the equator, and a full-width double
+  wave ribbon toward the base with marigold dots riding between its
+  lines. Two stroke colors, two pens.
+
+  Ei-Ei-Ai example design — MIT license. Hand-authored, no generator.
+
+  Palette (strokes are pens):
+    deep indigo ink  #2a2d4e  pen 1
+    warm marigold    #e07a3f  pen 2
+  Fills (ignored by the v1 plotter, hatched automatically in M3):
+    chick body       #f8c95c
+    chick cheek      #f4a882
+
+  Supported elements used: svg, g, path, circle, ellipse, line,
+  polyline.
+
+  Which element demonstrates which import rule:
+  · Full-width wrap: the wave paths run x=0 to x=1200 and match in
+    position and tangent at both ends, so the ribbon joins smoothly at
+    the seam when the design wraps the egg (ids: wave-upper,
+    wave-lower).
+  · style attribute: id="chick-wing" carries style="stroke:…", the
+    form real Figma or Illustrator exports emit, and it overrides the
+    group stroke.
+  · Group-inherited stroke: the circles in id="dots-1" to id="dots-4"
+    and id="band-dots" are unstyled and inherit the group stroke; in
+    id="flower-left" and id="flower-right" the petals inherit it while
+    the ink centers and leaves override it.
+  · Presentation attributes: sprigs, confetti dots, wave paths, flower
+    centers and leaves.
+  · Fills for M3: id="chick-body" and id="chick-cheek" carry fill="…"
+    with a comment at each shape.
+  · Nested transforms: trios, daisies and the chick are authored in
+    local coordinates inside translate() groups; the petals rotate
+    around the flower center.
+  · Pen-travel margin: nothing is drawn above y=20 or below y=380.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="600" height="200"
+     fill="none" stroke-linecap="round" stroke-linejoin="round">
+
+  <!-- Confetti ring. Sprigs and dot pairs use presentation-attribute strokes. -->
+  <path id="sprig-1" transform="translate(250,78) rotate(-15)" d="M0,0 Q10,-7 22,0 Q10,7 0,0" stroke="#2a2d4e" stroke-width="3"/>
+  <path id="sprig-2" transform="translate(600,66) rotate(8)" d="M0,0 Q10,-7 22,0 Q10,7 0,0" stroke="#2a2d4e" stroke-width="3"/>
+  <path id="sprig-3" transform="translate(950,82) rotate(-6)" d="M0,0 Q10,-7 22,0 Q10,7 0,0" stroke="#2a2d4e" stroke-width="3"/>
+  <circle cx="146" cy="78" r="3" stroke="#e07a3f" stroke-width="3"/>
+  <circle cx="155" cy="84" r="3" stroke="#e07a3f" stroke-width="3"/>
+  <circle cx="446" cy="70" r="3" stroke="#e07a3f" stroke-width="3"/>
+  <circle cx="455" cy="76" r="3" stroke="#e07a3f" stroke-width="3"/>
+  <circle cx="746" cy="84" r="3" stroke="#e07a3f" stroke-width="3"/>
+  <circle cx="755" cy="79" r="3" stroke="#e07a3f" stroke-width="3"/>
+  <circle cx="1046" cy="72" r="3" stroke="#e07a3f" stroke-width="3"/>
+  <circle cx="1055" cy="78" r="3" stroke="#e07a3f" stroke-width="3"/>
+  <circle cx="1146" cy="76" r="3" stroke="#e07a3f" stroke-width="3"/>
+  <circle cx="1155" cy="82" r="3" stroke="#e07a3f" stroke-width="3"/>
+
+  <!-- Carousel dot trios. The circles carry no stroke of their own;
+       they inherit it from the group (group-inherited-stroke demo). -->
+  <g id="dots-1" transform="translate(150,195)" stroke="#e07a3f" stroke-width="3">
+    <circle cx="0" cy="-7" r="3.5"/>
+    <circle cx="-6.5" cy="5" r="3.5"/>
+    <circle cx="6.5" cy="5" r="3.5"/>
+  </g>
+  <g id="dots-2" transform="translate(450,195)" stroke="#e07a3f" stroke-width="3">
+    <circle cx="0" cy="-7" r="3.5"/>
+    <circle cx="-6.5" cy="5" r="3.5"/>
+    <circle cx="6.5" cy="5" r="3.5"/>
+  </g>
+  <g id="dots-3" transform="translate(750,195)" stroke="#e07a3f" stroke-width="3">
+    <circle cx="0" cy="-7" r="3.5"/>
+    <circle cx="-6.5" cy="5" r="3.5"/>
+    <circle cx="6.5" cy="5" r="3.5"/>
+  </g>
+  <g id="dots-4" transform="translate(1050,195)" stroke="#e07a3f" stroke-width="3">
+    <circle cx="0" cy="-7" r="3.5"/>
+    <circle cx="-6.5" cy="5" r="3.5"/>
+    <circle cx="6.5" cy="5" r="3.5"/>
+  </g>
+
+  <!-- Daisies in local coordinates. The five petal ellipses are
+       unstyled and inherit the group stroke; the ink center and the
+       two leaves override it (child-override demo). -->
+  <g id="flower-left" transform="translate(300,195)" stroke="#e07a3f" stroke-width="3">
+    <ellipse cx="0" cy="-13" rx="5.5" ry="10"/>
+    <ellipse cx="0" cy="-13" rx="5.5" ry="10" transform="rotate(72)"/>
+    <ellipse cx="0" cy="-13" rx="5.5" ry="10" transform="rotate(144)"/>
+    <ellipse cx="0" cy="-13" rx="5.5" ry="10" transform="rotate(216)"/>
+    <ellipse cx="0" cy="-13" rx="5.5" ry="10" transform="rotate(288)"/>
+    <circle cx="0" cy="0" r="5.5" stroke="#2a2d4e"/>
+    <path d="M-24,10 Q-40,13 -48,28 Q-32,25 -24,10" stroke="#2a2d4e"/>
+    <path d="M24,10 Q40,13 48,28 Q32,25 24,10" stroke="#2a2d4e"/>
+  </g>
+  <g id="flower-right" transform="translate(900,195)" stroke="#e07a3f" stroke-width="3">
+    <ellipse cx="0" cy="-13" rx="5.5" ry="10"/>
+    <ellipse cx="0" cy="-13" rx="5.5" ry="10" transform="rotate(72)"/>
+    <ellipse cx="0" cy="-13" rx="5.5" ry="10" transform="rotate(144)"/>
+    <ellipse cx="0" cy="-13" rx="5.5" ry="10" transform="rotate(216)"/>
+    <ellipse cx="0" cy="-13" rx="5.5" ry="10" transform="rotate(288)"/>
+    <circle cx="0" cy="0" r="5.5" stroke="#2a2d4e"/>
+    <path d="M-24,10 Q-40,13 -48,28 Q-32,25 -24,10" stroke="#2a2d4e"/>
+    <path d="M24,10 Q40,13 48,28 Q32,25 24,10" stroke="#2a2d4e"/>
+  </g>
+
+  <!-- The friendly chick, in local coordinates. All parts inherit the
+       group's ink stroke except the wing. -->
+  <g id="chick" transform="translate(600,195)" stroke="#2a2d4e" stroke-width="3">
+    <!-- Fill demo: the body's soft chick yellow #f8c95c is ignored by
+         the v1 plotter (strokes only) and hatched automatically in M3.
+         The stroke is still the group's ink. -->
+    <circle id="chick-body" cx="0" cy="18" r="30" fill="#f8c95c"/>
+    <circle cx="-24" cy="-16" r="20"/>
+    <line x1="-22" y1="-35" x2="-19" y2="-41"/>
+    <line x1="-26" y1="-35" x2="-29" y2="-41"/>
+    <circle cx="-31" cy="-20" r="2.5"/>
+    <!-- Fill demo: blush cheek #f4a882, ignored in v1, hatched in M3. -->
+    <circle id="chick-cheek" cx="-16" cy="-10" r="4" fill="#f4a882"/>
+    <path d="M-44,-16 L-58,-12 L-44,-8 Z"/>
+    <!-- style-attribute stroke (the Figma/Illustrator export form),
+         overriding the group's ink with marigold. -->
+    <ellipse id="chick-wing" cx="8" cy="16" rx="7" ry="12" transform="rotate(-25 8 16)"
+             style="stroke:#e07a3f;stroke-width:3;fill:none"/>
+    <line x1="-8" y1="46" x2="-10" y2="57"/>
+    <line x1="8" y1="46" x2="10" y2="57"/>
+    <polyline points="-50,58 -18,62 18,54 50,58"/>
+  </g>
+
+  <!-- Full-width wave ribbon. Both wave paths run x=0 to x=1200 and
+       match in position and tangent at the ends, so the band joins
+       smoothly at the seam. Marigold dots ride between the lines,
+       inheriting their stroke from the group. -->
+  <g id="wave-band" stroke-width="3">
+    <path id="wave-upper" stroke="#2a2d4e" d="M0,310
+      C33,339 67,339 100,310 C133,281 167,281 200,310
+      C233,339 267,339 300,310 C333,281 367,281 400,310
+      C433,339 467,339 500,310 C533,281 567,281 600,310
+      C633,339 667,339 700,310 C733,281 767,281 800,310
+      C833,339 867,339 900,310 C933,281 967,281 1000,310
+      C1033,339 1067,339 1100,310 C1133,281 1167,281 1200,310"/>
+    <path id="wave-lower" stroke="#2a2d4e" d="M0,342
+      C33,371 67,371 100,342 C133,313 167,313 200,342
+      C233,371 267,371 300,342 C333,313 367,313 400,342
+      C433,371 467,371 500,342 C533,313 567,313 600,342
+      C633,371 667,371 700,342 C733,313 767,313 800,342
+      C833,371 867,371 900,342 C933,313 967,313 1000,342
+      C1033,371 1067,371 1100,342 C1133,313 1167,313 1200,342"/>
+    <g id="band-dots" stroke="#e07a3f">
+      <circle cx="50" cy="348" r="3"/>
+      <circle cx="150" cy="304" r="3"/>
+      <circle cx="250" cy="348" r="3"/>
+      <circle cx="350" cy="304" r="3"/>
+      <circle cx="450" cy="348" r="3"/>
+      <circle cx="550" cy="304" r="3"/>
+      <circle cx="650" cy="348" r="3"/>
+      <circle cx="750" cy="304" r="3"/>
+      <circle cx="850" cy="348" r="3"/>
+      <circle cx="950" cy="304" r="3"/>
+      <circle cx="1050" cy="348" r="3"/>
+      <circle cx="1150" cy="304" r="3"/>
+    </g>
+  </g>
+
+</svg>

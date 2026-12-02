@@ -1,0 +1,12 @@
+# query general at boot (matrix 3.8)
+scenario: ebb-qg-boot
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 3.8 (E2 QG + E2 Initial I/O)
+precondition: nothing attached to B2/B5 (DEC19) - RB5/RB2 read high via weak
+precondition: pull-ups; PRG never pressed; boot pen up (PEN=1); no motion
+notes: QG sends no OK; hosts must mask bits, never equality-compare (DEC19)
+
+--> QG\r
+<-- D0\r\n
+

@@ -1,0 +1,92 @@
+name: Release & Pages
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: webui/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            firmware/.pio
+          key: pio-release-${{ runner.os }}-${{ hashFiles('firmware/platformio.ini') }}
+          restore-keys: |
+            pio-release-${{ runner.os }}-
+
+      - name: Install PlatformIO
+        run: pip install platformio
+
+      - name: Validate protocol corpus & run firmware native tests
+        run: |
+          node tools/replay/replay.js --validate
+          node tools/replay/replay.js --self-test
+          pio test -d firmware -e native
+
+      - name: Test and build WebUI
+        working-directory: webui
+        run: |
+          npm ci
+          npm test -- --run
+          npm run typecheck
+          npm run build
+
+      - name: Build firmware binaries (uno, megapi)
+        run: |
+          pio run -d firmware -e uno
+          pio run -d firmware -e megapi
+          # esp32s3 arrives in M6 (issues/open/039-esp32-backend.md)
+
+      - name: Package firmware binaries & manifest.json
+        run: |
+          VERSION="${GITHUB_REF_NAME:-v0.0.0-dev}"
+          node tools/release/package-firmware.mjs \
+            --version "$VERSION" \
+            --out release-artifacts \
+            --out webui/dist/firmware
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-artifacts/*
+          generate_release_notes: true
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: webui/dist
+
+  deploy-pages:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

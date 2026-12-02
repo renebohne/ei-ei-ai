@@ -1,0 +1,16 @@
+# N20 - missing and malformed arguments (annex N20)
+scenario: eieiai-neg-N20-sm-missing-malformed
+profile: eieiai
+source: protocol/ebb-commands.md 3.6, 5.3 (N20; DEC6)
+precondition: missing and malformed arguments are rejected - never silence,
+precondition: no atoi-to-zero fudge
+
+--> SM,1000\r
+<-- unknown CMD\r\n
+
+--> SM,1000,abc,5\r
+<-- unknown CMD\r\n
+
+--> SM\r
+<-- unknown CMD\r\n
+

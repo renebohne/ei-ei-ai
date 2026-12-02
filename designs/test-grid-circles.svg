@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 180" width="360mm" height="180mm">
+  <!-- Calibration grid + circles at equator and high latitudes to test spherical compensation -->
+  <rect x="10" y="15" width="340" height="150" fill="none" stroke="#111827" stroke-width="0.5"/>
+  <line x1="10" y1="90" x2="350" y2="90" stroke="#111827" stroke-width="0.5"/>
+  <line x1="180" y1="15" x2="180" y2="165" stroke="#111827" stroke-width="0.5"/>
+  <!-- Equator circles -->
+  <circle cx="90" cy="90" r="18" fill="none" stroke="#3b82f6" stroke-width="0.5"/>
+  <circle cx="180" cy="90" r="18" fill="none" stroke="#3b82f6" stroke-width="0.5"/>
+  <circle cx="270" cy="90" r="18" fill="none" stroke="#3b82f6" stroke-width="0.5"/>
+  <!-- High-latitude circles (+/- 35 deg) -->
+  <circle cx="90" cy="40" r="14" fill="none" stroke="#ef4444" stroke-width="0.5"/>
+  <circle cx="270" cy="40" r="14" fill="none" stroke="#ef4444" stroke-width="0.5"/>
+  <circle cx="90" cy="140" r="14" fill="none" stroke="#ef4444" stroke-width="0.5"/>
+  <circle cx="270" cy="140" r="14" fill="none" stroke="#ef4444" stroke-width="0.5"/>
+</svg>

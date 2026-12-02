@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 130" width="188.5mm" height="68.1mm">
+  <g transform="translate(0,5)">
+  <line x1="0" y1="22" x2="360" y2="22" stroke="#ef4444" stroke-width="0.6"/>
+  <line x1="0" y1="98" x2="360" y2="98" stroke="#ef4444" stroke-width="0.6"/>
+  <polygon points="15,32 25,60 15,88 5,60" fill="none" stroke="#ef4444" stroke-width="0.6"/>
+  <circle cx="15" cy="60" r="3" fill="#ef4444" stroke="#ef4444" stroke-width="0.4"/>
+  <polygon points="45,32 55,60 45,88 35,60" fill="none" stroke="#ef4444" stroke-width="0.6"/>
+  <circle cx="45" cy="60" r="3" fill="#ef4444" stroke="#ef4444" stroke-width="0.4"/>
+  <polygon points="75,32 85,60 75,88 65,60" fill="none" stroke="#ef4444" stroke-width="0.6"/>
+  <circle cx="75" cy="60" r="3" fill="#ef4444" stroke="#ef4444" stroke-width="0.4"/>
+  <polygon points="105,32 115,60 105,88 95,60" fill="none" stroke="#ef4444" stroke-width="0.6"/>
+  <circle cx="105" cy="60" r="3" fill="#ef4444" stroke="#ef4444" stroke-width="0.4"/>
+  <polygon points="135,32 145,60 135,88 125,60" fill="none" stroke="#ef4444" stroke-width="0.6"/>
+  <circle cx="135" cy="60" r="3" fill="#ef4444" stroke="#ef4444" stroke-width="0.4"/>
+  <polygon points="165,32 175,60 165,88 155,60" fill="none" stroke="#ef4444" stroke-width="0.6"/>
+  <circle cx="165" cy="60" r="3" fill="#ef4444" stroke="#ef4444" stroke-width="0.4"/>
+  <polygon points="195,32 205,60 195,88 185,60" fill="none" stroke="#ef4444" stroke-width="0.6"/>
+  <circle cx="195" cy="60" r="3" fill="#ef4444" stroke="#ef4444" stroke-width="0.4"/>
+  <polygon points="225,32 235,60 225,88 215,60" fill="none" stroke="#ef4444" stroke-width="0.6"/>
+  <circle cx="225" cy="60" r="3" fill="#ef4444" stroke="#ef4444" stroke-width="0.4"/>
+  <polygon points="255,32 265,60 255,88 245,60" fill="none" stroke="#ef4444" stroke-width="0.6"/>
+  <circle cx="255" cy="60" r="3" fill="#ef4444" stroke="#ef4444" stroke-width="0.4"/>
+  <polygon points="285,32 295,60 285,88 275,60" fill="none" stroke="#ef4444" stroke-width="0.6"/>
+  <circle cx="285" cy="60" r="3" fill="#ef4444" stroke="#ef4444" stroke-width="0.4"/>
+  <polygon points="315,32 325,60 315,88 305,60" fill="none" stroke="#ef4444" stroke-width="0.6"/>
+  <circle cx="315" cy="60" r="3" fill="#ef4444" stroke="#ef4444" stroke-width="0.4"/>
+  <polygon points="345,32 355,60 345,88 335,60" fill="none" stroke="#ef4444" stroke-width="0.6"/>
+  <circle cx="345" cy="60" r="3" fill="#ef4444" stroke="#ef4444" stroke-width="0.4"/>
+  </g>
+</svg>

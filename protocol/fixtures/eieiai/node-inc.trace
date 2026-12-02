@@ -1,0 +1,16 @@
+# NI - intended 32-bit increment (matrix 4.3)
+scenario: eieiai-node-inc
+profile: eieiai
+source: protocol/ebb-commands.md 4.3 (DEC9)
+precondition: node count seeded to 5 by the preceding SN; eieiai implements the
+precondition: intended behavior - the legacy bug is not ported (DEC9)
+
+--> SN,5\r
+<-- OK\r\n
+
+--> NI\r
+<-- OK\r\n
+
+--> QN\r
+<-- 6\r\nOK\r\n
+

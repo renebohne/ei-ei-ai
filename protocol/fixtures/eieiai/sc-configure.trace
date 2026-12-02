@@ -1,0 +1,25 @@
+# SC accepted set - official polarity (matrix 3.2b)
+scenario: eieiai-sc-configure
+profile: eieiai
+source: protocol/ebb-commands.md 3.2b (DEC8, plan 5.6)
+precondition: official polarity - param 4 = pen-up, param 5 = pen-down, in EBB
+precondition: servo units (83.3 ns); 6/7 OK-ignored; 11/12 stored-unused, documented
+
+--> SC,4,12000\r
+<-- OK\r\n
+
+--> SC,5,16000\r
+<-- OK\r\n
+
+--> SC,6,1\r
+<-- OK\r\n
+
+--> SC,7,1\r
+<-- OK\r\n
+
+--> SC,11,50\r
+<-- OK\r\n
+
+--> SC,12,50\r
+<-- OK\r\n
+

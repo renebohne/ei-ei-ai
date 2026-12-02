@@ -1,0 +1,22 @@
+# pen up/down with settle duration (matrix 3.3)
+scenario: ebb-sp-pen
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 3.3 (E2 SP)
+precondition: explicit SC,4/SC,5 before SP - fixtures never rely on reset defaults (DEC8)
+precondition: official polarity - SP,1 = pen up, SP,0 = pen down
+timing: SP is FIFO-queued; ACK on queueing; duration omitted -> 0 ms internal delay;
+timing: SP,0,300 -> 300 ms elapse between pen-move start and the next command
+
+--> SC,4,8000\r
+<-- OK\r\n
+
+--> SC,5,16000\r
+<-- OK\r\n
+
+--> SP,1\r
+<-- OK\r\n
+
+--> SP,0,300\r
+<-- OK\r\n
+

@@ -1,0 +1,17 @@
+# QS after CS and one completed move (matrix 4.1)
+scenario: eieiai-qs-after-move
+profile: eieiai
+source: protocol/ebb-commands.md 4.1 (plan 5.6)
+precondition: CS, then exactly one completed two-axis move of 400,-766 steps
+
+--> CS\r
+<-- OK\r\n
+
+--> SM,1000,400,-766\r
+<-- OK\r\n
+
+@advance-time 1000
+
+--> QS\r
+<-- 400,-766\r\nOK\r\n
+

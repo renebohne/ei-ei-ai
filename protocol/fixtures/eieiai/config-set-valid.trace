@@ -1,0 +1,8 @@
+# JSON management channel: config.set validates, applies at runtime, and persists
+scenario: eieiai-config-set-valid
+profile: eieiai
+channel: json
+source: protocol/json-channel.md 2.4
+
+--> {"cmd":"config.set","persist":true,"config":{"eggAxis":"motor2","motor1":{"stepsPerRev":200,"microstepping":16,"invertDirection":true,"pins":{"step":"D2","dir":"D5","enable":"D8"}},"motor2":{"stepsPerRev":200,"microstepping":32,"invertDirection":false,"pins":{"step":"D3","dir":"D6","enable":"D8"}},"servo":{"upPosition":15000,"downPosition":21000,"invertDirection":false,"raiseDelayMs":200,"lowerDelayMs":200,"pin":"D4"},"motion":{"maxSpeedSps":2400,"maxAccelSps2":10000,"junctionDeviation":0.05},"safety":{"idleTimeoutMs":15000}}}\n
+<-- {"ok":true,"cmd":"config.set","persisted":true}\r\n

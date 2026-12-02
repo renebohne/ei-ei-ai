@@ -1,0 +1,24 @@
+# motor enable - shared enable pin, values 0-5 (matrix 3.2)
+scenario: eieiai-em-enable
+profile: eieiai
+source: protocol/ebb-commands.md 3.2 (DEC11, DEC21, plan 5.2)
+precondition: 0 disables, nonzero enables both axes (the CNC Shield v3 shares one
+precondition: enable pin); values 2-5 accepted as documented no-ops (microstepping
+precondition: is jumper-fixed); accepted forms EM,0 / EM,1 / EM,0,0 / EM,1,1
+timing: immediate - no EM action type exists in the queue model (matrix 2.8)
+
+--> EM,1,1\r
+<-- OK\r\n
+
+--> EM,0,0\r
+<-- OK\r\n
+
+--> EM,0\r
+<-- OK\r\n
+
+--> EM,1\r
+<-- OK\r\n
+
+--> EM,3,3\r
+<-- OK\r\n
+

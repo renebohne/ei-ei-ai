@@ -1,0 +1,16 @@
+# ND - intended 32-bit decrement (matrix 4.4)
+scenario: ebb-node-dec
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 4.4 (E2 ND/QN)
+precondition: node count seeded to 5 by the preceding SN
+
+--> SN,5\r
+<-- OK\r\n
+
+--> ND\r
+<-- OK\r\n
+
+--> QN\r
+<-- 4\r\nOK\r\n
+

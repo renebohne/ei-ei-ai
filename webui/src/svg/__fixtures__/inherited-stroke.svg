@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 019 fixture: stroke resolution through nested groups — the way design
+     tools export (one stroke on a top group, children unstyled). Expected
+     strokeColor per line: red (inherited), green (presentation-attribute
+     override), purple (style-attribute override), orange (inherited from
+     a group whose stroke comes from ITS style attribute). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <g stroke="red">
+    <g>
+      <line x1="10" y1="10" x2="20" y2="10"/>
+    </g>
+    <line x1="10" y1="20" x2="20" y2="20" stroke="green"/>
+    <line x1="10" y1="30" x2="20" y2="30" style="stroke:purple"/>
+    <g style="stroke:orange">
+      <line x1="10" y1="40" x2="20" y2="40"/>
+    </g>
+  </g>
+</svg>

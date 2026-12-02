@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  protocol-and-webui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: webui/package-lock.json
+
+      - name: Validate protocol fixture corpus
+        run: |
+          node tools/replay/replay.js --validate
+          node tools/replay/replay.js --self-test
+
+      - name: Test, typecheck, and build WebUI
+        working-directory: webui
+        run: |
+          npm ci
+          npm test -- --run
+          npm run typecheck
+          npm run build
+
+  firmware-native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            firmware/.pio
+          key: pio-native-${{ runner.os }}-${{ hashFiles('firmware/platformio.ini') }}
+          restore-keys: |
+            pio-native-${{ runner.os }}-
+      - name: Install PlatformIO
+        run: pip install platformio
+      - name: Run native firmware unit tests
+        run: pio test -d firmware -e native

@@ -1,0 +1,9 @@
+# N6 - uppercase V is not registered (annex N6)
+scenario: legacy-neg-N06-uppercase-V
+profile: legacy
+source: protocol/ebb-commands.md 3.1, 5.2 (N6; FI:3, SC:99)
+precondition: only lowercase v is registered - commands are case-sensitive
+
+--> V\r
+<-- unknown CMD\r\n
+

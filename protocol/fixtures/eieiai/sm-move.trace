@@ -1,0 +1,25 @@
+# SM accepts at every bound - and never blocks (matrix 3.6)
+scenario: eieiai-sm-move
+profile: eieiai
+source: protocol/ebb-commands.md 3.6 (DEC5, plan 5.2/5.3)
+precondition: accept at the bounds - duration max 65535 ms, steps +/-16777215;
+precondition: one-axis form: axis2 optional -> 0
+timing: all five ACK on enqueue; the handler never blocks; sim-time never advances,
+timing: so nothing has executed - this asserts non-blocking enqueue against the
+timing: 16-action FIFO (DEC7)
+
+--> SM,1000,400,-766\r
+<-- OK\r\n
+
+--> SM,1000,400\r
+<-- OK\r\n
+
+--> SM,65535,400,0\r
+<-- OK\r\n
+
+--> SM,1000,16777215,0\r
+<-- OK\r\n
+
+--> SM,1000,-16777215,0\r
+<-- OK\r\n
+

@@ -1,0 +1,21 @@
+# QM mid-move with a loaded FIFO (matrix 3.7)
+scenario: eieiai-qm-midmove
+profile: eieiai
+source: protocol/ebb-commands.md 3.7 (DEC1 + DEC7)
+precondition: one two-axis SM executing, two SMs queued
+timing: QM issued 100 ms into the 1000 ms executing move (sim-time controlled)
+
+--> SM,1000,400,-766\r
+<-- OK\r\n
+
+--> SM,1000,300,0\r
+<-- OK\r\n
+
+--> SM,1000,0,300\r
+<-- OK\r\n
+
+@advance-time 100
+
+--> QM\r
+<-- QM,1,1,1,1\r\nOK\r\n
+

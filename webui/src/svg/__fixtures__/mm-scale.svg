@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 019 fixture: viewBox with non-zero origin, mapped onto a 50mm-wide
+     object: scale 0.25 mm/user-unit, viewBox min (50,20) -> mm (0,0).
+     Expected rect: (0,0) (50,0) (50,25) (0,25) (0,0); stroke-width 4
+     user units -> 1 mm. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="50 20 200 100">
+  <rect x="50" y="20" width="200" height="100" stroke="#0f0" stroke-width="4"/>
+</svg>

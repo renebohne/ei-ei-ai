@@ -1,0 +1,12 @@
+# SL - unrestricted atoi range (matrix 4.7)
+scenario: legacy-sl-set-layer
+profile: legacy
+source: protocol/ebb-commands.md 4.7 (FI:43-54, ED:80)
+precondition: unrestricted atoi - layer is a 16-bit unsigned int; stock caps at 127
+
+--> SL,4\r
+<-- OK\r\n
+
+--> SL,999\r
+<-- OK\r\n
+

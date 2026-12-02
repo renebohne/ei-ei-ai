@@ -1,0 +1,20 @@
+# TP - queued toggle (matrix 3.4, DEC4)
+scenario: eieiai-tp-toggle
+profile: eieiai
+source: protocol/ebb-commands.md 3.4 (DEC4, plan 5.6)
+precondition: explicit SC,4/SC,5 (DEC8); boot pen up
+timing: TP is QUEUED (DEC4) - deliberate divergence from ebb v2.x immediate, so pen
+timing: changes cannot race motion; ACK on enqueue
+
+--> SC,4,12000\r
+<-- OK\r\n
+
+--> SC,5,16000\r
+<-- OK\r\n
+
+--> TP\r
+<-- OK\r\n
+
+--> TP,300\r
+<-- OK\r\n
+

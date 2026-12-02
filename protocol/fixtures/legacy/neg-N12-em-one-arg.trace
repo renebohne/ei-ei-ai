@@ -1,0 +1,9 @@
+# N12 - EM with a non-0/1 single arg (annex N12)
+scenario: legacy-neg-N12-em-one-arg
+profile: legacy
+source: protocol/ebb-commands.md 5.2 (N12; FI:195-197)
+precondition: one-arg form accepts only 0 or 1
+
+--> EM,2\r
+<-- unknown CMD\r\n
+

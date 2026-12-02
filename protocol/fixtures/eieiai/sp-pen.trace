@@ -1,0 +1,21 @@
+# SP - official polarity, queued pen actions (matrix 3.3)
+scenario: eieiai-sp-pen
+profile: eieiai
+source: protocol/ebb-commands.md 3.3 (plan 5.6, plan 5.2)
+precondition: explicit SC,4/SC,5 before SP (DEC8); official polarity - SP,1 = pen
+precondition: up, SP,0 = pen down
+timing: queued Pen actions; ACK on enqueue; the settle delay runs inside the queue;
+timing: no host-visible dead time
+
+--> SC,4,12000\r
+<-- OK\r\n
+
+--> SC,5,16000\r
+<-- OK\r\n
+
+--> SP,1\r
+<-- OK\r\n
+
+--> SP,0,300\r
+<-- OK\r\n
+

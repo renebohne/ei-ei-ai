@@ -1,0 +1,24 @@
+# two-axis move, one-axis form, 24-bit step bound (matrix 3.6)
+scenario: ebb-sm-move
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 3.6 (E2 SM)
+timing: ACK on queueing (FIFO); steps quantize to the 25 kHz ISR tick;
+timing: each move is allowed to complete before the next, so the scenario
+timing: never leans on the 3-in-flight cap
+precondition: SM,1000,16777215,0 accepts at the 24-bit step bound
+precondition: (16,777.215 steps/s - inside the 1.31-25000 steps/s window)
+
+--> SM,1000,250,-766\r
+<-- OK\r\n
+
+@advance-time 1000
+
+--> SM,1000,250\r
+<-- OK\r\n
+
+@advance-time 1000
+
+--> SM,1000,16777215,0\r
+<-- OK\r\n
+

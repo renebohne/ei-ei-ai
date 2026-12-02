@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 019 fixture: one path, three subpaths (each becomes one polyline):
+     1. straight lines + H/V/h + Z  (exact hand-computable points)
+     2. one cubic Bézier            (endpoints exact, interior sampled)
+     3. implicit lineto repetition   (SVG 1. section 8.3.1)
+     stroke/stroke-width on the ROOT svg pin inheritance from the svg
+     element itself. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" stroke="green" stroke-width="1.5">
+  <path d="M 10 10 L 30 10 H 40 V 20 h -10 Z
+           M 50 10 C 60 0 70 20 80 10
+           M 90 10 L 90 30 100 30"/>
+</svg>

@@ -1,0 +1,16 @@
+# NI - the nodeCount=nodeCount++ no-op bug (matrix 4.3)
+scenario: legacy-node-inc-noop
+profile: legacy
+source: protocol/ebb-commands.md 4.3 (FI:75-77, EP 4, DEC9)
+precondition: the nodeCount=nodeCount++ bug makes NI a no-op; it still ACKs
+notes: reproduced only by legacy-sim; eieiai implements the intended increment (DEC9)
+
+--> SN,5\r
+<-- OK\r\n
+
+--> NI\r
+<-- OK\r\n
+
+--> QN\r
+<-- 5\r\nOK\r\n
+

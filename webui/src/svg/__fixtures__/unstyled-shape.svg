@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 019 fixture: shapes with NO resolvable stroke — imported, not skipped
+     (owner pin: a documented default stroke is applied and the shape is
+     reported in the default-stroke list so 021 can mark it). The circle
+     also carries a fill — captured for the 027 hatch engine. Expected:
+     defaultStrokes = [circle x1, rect x2] (sorted by tag, counts
+     aggregated); skipped = []. strokeColor default 'black', strokeWidth
+     default 1. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <rect x="10" y="10" width="20" height="20"/>
+  <rect x="40" y="10" width="20" height="20"/>
+  <circle cx="70" cy="20" r="5" fill="#0a0"/>
+</svg>

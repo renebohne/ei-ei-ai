@@ -1,0 +1,9 @@
+# QP at boot - pen up (matrix 3.5, 2.2)
+scenario: eieiai-qp-pen-boot
+profile: eieiai
+source: protocol/ebb-commands.md 3.5, 2.2 (DEC14 mirror of E2 QP)
+precondition: boot - pen up
+
+--> QP\r
+<-- 1\r\nOK\r\n
+

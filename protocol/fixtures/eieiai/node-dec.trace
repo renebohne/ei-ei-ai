@@ -1,0 +1,15 @@
+# ND - intended 32-bit decrement (matrix 4.4)
+scenario: eieiai-node-dec
+profile: eieiai
+source: protocol/ebb-commands.md 4.4 (DEC9)
+precondition: node count seeded to 5 by the preceding SN
+
+--> SN,5\r
+<-- OK\r\n
+
+--> ND\r
+<-- OK\r\n
+
+--> QN\r
+<-- 4\r\nOK\r\n
+

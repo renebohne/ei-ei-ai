@@ -1,0 +1,9 @@
+# QG at boot - PEN only (matrix 3.8, 2.2)
+scenario: eieiai-qg-boot
+profile: eieiai
+source: protocol/ebb-commands.md 3.8, 2.2 (DEC1)
+precondition: boot - pen up (PEN=1); RB5/RB2/PRG read 0 (no such hardware); no motion
+
+--> QG\r
+<-- 10\r\nOK\r\n
+

@@ -1,0 +1,15 @@
+# QN - the doc-quoted packet (matrix 4.6)
+scenario: ebb-qn-query-node
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 4.6 (E2 QN doc-quoted example packet)
+precondition: the prior-SN precondition deferred by the matrix is pinned here:
+precondition: QN returns the value set by the preceding SN,1234567890
+notes: data line ends CR-LF (unlike QP/QS)
+
+--> SN,1234567890\r
+<-- OK\r\n
+
+--> QN\r
+<-- 1234567890\r\nOK\r\n
+

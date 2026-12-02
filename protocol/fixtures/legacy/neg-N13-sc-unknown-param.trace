@@ -1,0 +1,8 @@
+# N13 - SC with an unknown param (annex N13)
+scenario: legacy-neg-N13-sc-unknown-param
+profile: legacy
+source: protocol/ebb-commands.md 3.2b, 5.2 (N13; FI:247-248)
+
+--> SC,9,100\r
+<-- unknown CMD\r\n
+

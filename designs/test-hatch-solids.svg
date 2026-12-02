@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 160" width="320mm" height="160mm">
+  <!-- Multi-color solid shapes for hatch, cross-hatch, concentric fill, and 2-opt travel tests -->
+  <rect x="20" y="30" width="50" height="50" fill="#111827" stroke="#111827" stroke-width="0.5"/>
+  <circle cx="130" cy="55" r="26" fill="#ef4444" stroke="#ef4444" stroke-width="0.5"/>
+  <polygon points="220,25 229,48 254,48 234,63 241,87 220,73 199,87 206,63 186,48 211,48" fill="#3b82f6" stroke="#3b82f6" stroke-width="0.5"/>
+  <rect x="260" y="30" width="40" height="100" fill="#f59e0b" stroke="#f59e0b" stroke-width="0.5"/>
+  <polygon points="60,100 100,140 20,140" fill="#111827" stroke="#111827" stroke-width="0.5"/>
+</svg>

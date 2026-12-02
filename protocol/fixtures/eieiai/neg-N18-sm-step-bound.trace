@@ -1,0 +1,12 @@
+# N18 - one step beyond the count bound (annex N18)
+scenario: eieiai-neg-N18-sm-step-bound
+profile: eieiai
+source: protocol/ebb-commands.md 3.6, 5.3 (N18; DEC5 + DEC6)
+precondition: boundary assert - rejected, never silently clamped
+
+--> SM,1000,16777216,0\r
+<-- unknown CMD\r\n
+
+--> SM,1000,-16777216,0\r
+<-- unknown CMD\r\n
+

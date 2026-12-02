@@ -1,0 +1,13 @@
+# EM mixed pairs and extra args are rejected (matrix 3.2, DEC21)
+scenario: eieiai-em-mixed-rejected
+profile: eieiai
+source: protocol/ebb-commands.md 3.2 (DEC21 + DEC6)
+precondition: one shared enable pin cannot honor per-motor enable - mixed two-arg
+precondition: values are rejected; a third argument is outside the accepted form
+
+--> EM,1,0\r
+<-- unknown CMD\r\n
+
+--> EM,1,1,1\r
+<-- unknown CMD\r\n
+

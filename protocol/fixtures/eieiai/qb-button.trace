@@ -1,0 +1,9 @@
+# QB - always-0 query kept for host compatibility (matrix 4.9)
+scenario: eieiai-qb-button
+profile: eieiai
+source: protocol/ebb-commands.md 4.9 (DEC9)
+precondition: eieiai has no PRG hardware - the query is always 0
+
+--> QB\r
+<-- 0\r\nOK\r\n
+

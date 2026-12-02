@@ -1,0 +1,8 @@
+# JSON management channel: config.reset restores board defaults
+scenario: eieiai-config-reset
+profile: eieiai
+channel: json
+source: protocol/json-channel.md 2.5
+
+--> {"cmd":"config.reset"}\n
+<-- {"ok":true,"cmd":"config.reset","configSource":"default_empty"}\r\n

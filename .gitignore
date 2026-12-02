@@ -1,0 +1,16 @@
+# read-only legacy reference (kept on disk, never tracked)
+EggDuino/
+
+# firmware
+.pio/
+firmware/.pio/
+
+# webui
+node_modules/
+webui/node_modules/
+dist/
+webui/dist/
+
+# misc
+.DS_Store
+*.log

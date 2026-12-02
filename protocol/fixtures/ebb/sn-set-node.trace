@@ -1,0 +1,9 @@
+# SN - unsigned 32-bit set (matrix 4.5)
+scenario: ebb-sn-set-node
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 4.5 (E2 SN doc-quoted example)
+
+--> SN,123456789\r
+<-- OK\r\n
+

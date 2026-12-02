@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 020 golden fixture (job engine end-to-end). Two sharp polylines ONLY —
+     no arcs, so import performs no curve sampling and every planned number
+     is hand-checkable. viewBox 0 0 100 100 with objectWidthMm=100 gives
+     s = 1 mm/user-unit: polylines land in object mm exactly as authored.
+
+     With the golden object profile (circumference 100 mm, 3200 steps/rev →
+     32 steps/mm rotation; axial 100 steps/mm; span 100 mm; seam 0) and the
+     legacy device profile (maxStepsPerMove 32767, maxStepRate 2000) at
+     planner defaults (feed 25 mm/s, travel 50 mm/s, settle 500 ms),
+     planJob must produce exactly:
+
+       stroke 1  (10,10) → (30,10) → (30,30):
+         travel (0,0)→(axis1 1000, axis2 320):  move 500 ms, a1=1000,  a2=320   (rate-stretched)
+         pen down  (settle 500)
+         seg (0,10)→(30,10):                   move 800 ms, a1=0,     a2=640
+         seg (30,10)→(30,30):                  move 1000 ms, a1=2000,  a2=0     (rate-stretched)
+         pen up    (settle 500)
+       stroke 2  (60,20) → (80,20):
+         travel (960,3000)→(1920,2000):        move 633 ms, a1=-1000, a2=960
+         pen down  (settle 500)
+         seg (60,20)→(80,20):                  move 800 ms, a1=0,     a2=640
+         pen up    (settle 500)
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <polyline points="10,10 30,10 30,30" stroke="#112233" stroke-width="2"/>
+  <polyline points="60,20 80,20" stroke="black"/>
+</svg>

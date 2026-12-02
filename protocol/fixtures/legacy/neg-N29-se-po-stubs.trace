@@ -1,0 +1,13 @@
+# N29 - SE/PO stubs return fake OK (annex N29)
+scenario: legacy-neg-N29-se-po-stubs
+profile: legacy
+source: protocol/ebb-commands.md 1.2, 5.2 (N29; FI:8-10, FI:262-264)
+precondition: SE and PO are registered as stubs returning fake OK ACKs -
+precondition: outside the v1 tiers, never to be relied on
+
+--> SE\r
+<-- OK\r\n
+
+--> PO\r
+<-- OK\r\n
+

@@ -1,0 +1,8 @@
+# SP with stock's portBpin third arg is rejected (matrix 3.3, DEC12)
+scenario: eieiai-sp-extra-arg-rejected
+profile: eieiai
+source: protocol/ebb-commands.md 3.3 (DEC12 + DEC6)
+
+--> SP,1,300,11\r
+<-- unknown CMD\r\n
+

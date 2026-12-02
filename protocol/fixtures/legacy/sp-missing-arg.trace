@@ -1,0 +1,8 @@
+# SP with no args (matrix 3.3)
+scenario: legacy-sp-missing-arg
+profile: legacy
+source: protocol/ebb-commands.md 3.3 (FI:144-145)
+
+--> SP\r
+<-- unknown CMD\r\n
+

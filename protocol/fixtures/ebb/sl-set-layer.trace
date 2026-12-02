@@ -1,0 +1,9 @@
+# SL - set layer, stock range 0-127 (matrix 4.7)
+scenario: ebb-sl-set-layer
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 4.7 (E2 SL doc-quoted example)
+
+--> SL,4\r
+<-- OK\r\n
+

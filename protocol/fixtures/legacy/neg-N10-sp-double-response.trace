@@ -1,0 +1,11 @@
+# N10 - SP,2 falls through to the ACK branch: a byte-exact double response (annex N10)
+scenario: legacy-neg-N10-sp-double-response
+profile: legacy
+source: protocol/ebb-commands.md 3.3, 5.2 (N10; FI:128-141, EP 7)
+precondition: invalid SP value - the error path falls through to the ACK branch;
+precondition: both lines, in that order
+timing: then the 500 ms unserviced delay window follows
+
+--> SP,2\r
+<-- unknown CMD\r\nOK\r\n
+

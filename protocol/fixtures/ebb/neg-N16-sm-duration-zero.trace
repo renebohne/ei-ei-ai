@@ -1,0 +1,11 @@
+# N16 - SM duration zero is invalid (matrix 3.6 / annex N16)
+scenario: ebb-neg-N16-sm-duration-zero
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 3.6, 5.1 (N16; E2 SM)
+precondition: duration 0 rejected; the matrix pins the error FAMILY, not exact text -
+precondition: the !6 form is the issue-003 pin (UBW invalid-value code), flagged D9
+
+--> SM,0,100,100\r
+<-- !6 Err:Invalid parameter value\r\n
+

@@ -1,0 +1,18 @@
+# CR is the only terminator; CRLF tolerated; LF ignored (matrix 2.1)
+scenario: legacy-terminator-framing
+profile: legacy
+source: protocol/ebb-commands.md 2.1 (SC:33, SC:80, SC:117, EP 1)
+precondition: CRLF works because the trailing LF is ignored; a lone LF neither
+precondition: executes nor discards the buffered characters - the lone CR below
+precondition: executes the buffered v from the previous step
+notes: guards the writer rule "always append CR" (matrix 2.3 feeds issue 015)
+
+--> EM,1\r\n
+<-- OK\r\n
+
+--> v\n
+<-- @silence
+
+--> \r
+<-- EBBv13_and_above Protocol emulated by Eggduino-Firmware V1.6a\r\n
+

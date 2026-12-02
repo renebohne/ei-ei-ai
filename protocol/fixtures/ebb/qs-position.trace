@@ -1,0 +1,20 @@
+# query step position - the doc-quoted packet (matrix 4.1)
+scenario: ebb-qs-position
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 4.1 (E2 QS doc-quoted example packet)
+precondition: preconditions for the doc-quoted packet pinned by issue 003 -
+precondition: CS, then exactly one completed two-axis move of 1421,-429 steps
+timing: QS polled after motion completes; data line ends LF-CR
+
+--> CS\r
+<-- OK\r\n
+
+--> SM,2000,1421,-429\r
+<-- OK\r\n
+
+@advance-time 2000
+
+--> QS\r
+<-- 1421,-429\n\rOK\r\n
+

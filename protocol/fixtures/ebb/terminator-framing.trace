@@ -1,0 +1,14 @@
+# CR, LF and CRLF terminators (matrix 2.1)
+scenario: ebb-terminator-framing
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 2.1 (E2 Syntax + UBW notes for ALL commands)
+precondition: UBW heritage accepts CR, LF and CRLF terminators on stock
+notes: guards the splitter-relevant framing rule (matrix 2.3 feeds issue 015)
+
+--> V\r\n
+<-- EBBv13_and_above EB Firmware Version 2.4.2\r\n
+
+--> V\n
+<-- EBBv13_and_above EB Firmware Version 2.4.2\r\n
+

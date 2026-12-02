@@ -1,0 +1,20 @@
+# CS zeroes the positions - the only zeroing primitive (matrix 4.2)
+scenario: eieiai-cs-clear
+profile: eieiai
+source: protocol/ebb-commands.md 4.2 (plan 5.6, DEC23)
+precondition: a completed 400,-766 move first, so the CS actually has something to zero
+
+--> SM,1000,400,-766\r
+<-- OK\r\n
+
+@advance-time 1000
+
+--> QS\r
+<-- 400,-766\r\nOK\r\n
+
+--> CS\r
+<-- OK\r\n
+
+--> QS\r
+<-- 0,0\r\nOK\r\n
+

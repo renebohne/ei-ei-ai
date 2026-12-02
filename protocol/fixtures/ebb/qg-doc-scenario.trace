@@ -1,0 +1,25 @@
+# QG doc-quoted example packet 3E (matrix 3.8)
+scenario: ebb-qg-doc-scenario
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 3.8 (E2 QG doc-quoted example packet)
+precondition: the doc prose describes pen down under the PRE-correction PEN
+precondition: polarity; under the corrected bit table (3.8 correction note) the
+precondition: producing state is pen UP mid-move - the byte is the contract
+precondition: (kept doc-exact per DEC1); hosts mask bits (DEC19)
+precondition: RB2 and RB5 pulled low by external wiring; PRG pressed since the
+precondition: last QB/QG; a two-axis move executing; FIFO empty
+timing: QG issued 100 ms into a 1000 ms move (sim-time controlled)
+
+@pin RB2 low
+@pin RB5 low
+@pin PRG pressed
+
+--> SM,1000,250,-766\r
+<-- OK\r\n
+
+@advance-time 100
+
+--> QG\r
+<-- 3E\r\n
+

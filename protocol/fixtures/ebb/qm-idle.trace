@@ -1,0 +1,11 @@
+# query motors at idle (matrix 3.7)
+scenario: ebb-qm-idle
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 3.7 (E2 QM)
+precondition: idle - no motion executing or queued
+notes: QM sends no OK; the data line is QM,-prefixed and ends LF-CR
+
+--> QM\r
+<-- QM,0,0,0,0\n\r
+

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 019 fixture: nested group transforms (translate > scale > rotate), a
+     transform attribute on the drawable element itself, a two-transform
+     list on one group, stroke/stroke-width inheritance, one element with
+     stroke="none" (imported with the DEFAULT stroke and reported as a
+     default-stroke shape, not skipped), and an <a> container (walked).
+     Hand-check with objectWidthMm=100 (scale 1mm/user-unit):
+     - line under translate(10,10)*scale(2):        (10,10) -> (30,10)
+     - rect rotate(90) under translate(10,10):       (10,10) (10,20) (0,20) (0,10)
+     - polygon under translate(10,0)*scale(2):       (12,2) (14,2) (12,4) (12,2)
+     - a/line (no transform):                       (1,50) -> (2,50) -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <g stroke="#123456" stroke-width="2">
+    <g transform="translate(10,10)">
+      <g transform="scale(2)">
+        <line x1="0" y1="0" x2="10" y2="0" stroke="red"/>
+      </g>
+      <rect x="0" y="0" width="10" height="10" transform="rotate(90)"/>
+    </g>
+    <g transform="translate(10,0) scale(2)">
+      <polygon points="1,1 2,1 1,2" stroke="none"/>
+    </g>
+    <a>
+      <line x1="1" y1="50" x2="2" y2="50"/>
+    </a>
+  </g>
+</svg>

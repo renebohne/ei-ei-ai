@@ -1,0 +1,14 @@
+# SN with a non-numeric arg silently sets 0 (matrix 4.5, 5.2)
+scenario: legacy-sn-atoi-quirk
+profile: legacy
+source: protocol/ebb-commands.md 4.5, 5.2 (FI:67-68, EP 7)
+precondition: atoi maps a non-numeric argument to 0 and the command still ACKs -
+precondition: the silence behavior eieiai must not copy (DEC6)
+notes: the follow-up QN proves nodeCount==0
+
+--> SN,abc\r
+<-- OK\r\n
+
+--> QN\r
+<-- 0\r\nOK\r\n
+

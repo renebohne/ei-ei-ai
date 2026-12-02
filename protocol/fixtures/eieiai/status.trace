@@ -1,0 +1,8 @@
+# JSON management channel: live machine status
+scenario: eieiai-status
+profile: eieiai
+channel: json
+source: protocol/json-channel.md 2.2
+
+--> {"cmd":"status"}\n
+<-- {"ok":true,"cmd":"status","state":"IDLE","eggSteps":0,"armSteps":0,"queueDepth":0,"queueCap":16,"penDown":false,"motorsEnabled":false,"lastError":null}\r\n

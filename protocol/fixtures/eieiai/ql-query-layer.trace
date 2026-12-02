@@ -1,0 +1,12 @@
+# QL after SL,4 (matrix 4.8)
+scenario: eieiai-ql-query-layer
+profile: eieiai
+source: protocol/ebb-commands.md 4.8
+precondition: after SL,4
+
+--> SL,4\r
+<-- OK\r\n
+
+--> QL\r
+<-- 4\r\nOK\r\n
+

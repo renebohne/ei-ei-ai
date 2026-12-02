@@ -1,0 +1,9 @@
+# QN at boot (matrix 4.6, 2.2)
+scenario: eieiai-qn-boot
+profile: eieiai
+source: protocol/ebb-commands.md 4.6, 2.2 (DEC9)
+precondition: boot - nodeCount zeroed
+
+--> QN\r
+<-- 0\r\nOK\r\n
+

@@ -1,0 +1,20 @@
+# QB - PRG-since-last-query semantics (matrix 4.9, 3.8)
+scenario: ebb-qb-button
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 4.9 (E2 QB), 3.8 (E2 QG bit semantics)
+precondition: no press since the last QB/QG at boot; a PRG press latches the
+precondition: flag and the read clears it
+notes: data line ends CR-LF
+
+--> QB\r
+<-- 0\r\nOK\r\n
+
+@pin PRG pressed
+
+--> QB\r
+<-- 1\r\nOK\r\n
+
+--> QB\r
+<-- 0\r\nOK\r\n
+

@@ -1,0 +1,14 @@
+# N8 - EM with no args sends nothing (annex N8)
+scenario: legacy-neg-N08-em-silence
+profile: legacy
+source: protocol/ebb-commands.md 5.2 (N8; FI:175-212, EP 7)
+precondition: EM with no arguments - both if-branches are false
+notes: silence = zero bytes within the timeout; the follow-up EM,1 proves the
+notes: parser survived (the buffer clears per line)
+
+--> EM\r
+<-- @silence
+
+--> EM,1\r
+<-- OK\r\n
+

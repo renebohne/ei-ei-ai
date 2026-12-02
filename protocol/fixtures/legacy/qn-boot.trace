@@ -1,0 +1,9 @@
+# QN at boot (matrix 4.6, 2.2)
+scenario: legacy-qn-boot
+profile: legacy
+source: protocol/ebb-commands.md 4.6, 2.2 (FI:56-59, ED:79)
+precondition: nodeCount initializes to 0
+
+--> QN\r
+<-- 0\r\nOK\r\n
+

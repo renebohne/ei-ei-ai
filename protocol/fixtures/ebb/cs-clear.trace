@@ -1,0 +1,10 @@
+# clear step position (matrix 4.2)
+scenario: ebb-cs-clear
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 4.2 (E2 CS)
+notes: added v2.4.3; zeroes both global step positions
+
+--> CS\r
+<-- OK\r\n
+

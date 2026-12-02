@@ -1,0 +1,20 @@
+{
+  "name": "Ei-Ei-Ai",
+  "short_name": "Ei-Ei-Ai",
+  "description": "The egg plotter's studio: import an SVG, assign pens, preview, calibrate and plot — offline in the browser.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#17130f",
+  "theme_color": "#17130f",
+  "lang": "en",
+  "categories": ["graphics", "utilities"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

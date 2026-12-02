@@ -1,0 +1,8 @@
+# JSON management channel: hello handshake (identity & capabilities)
+scenario: eieiai-hello
+profile: eieiai
+channel: json
+source: protocol/json-channel.md 2.1
+
+--> {"cmd":"hello"}\n
+<-- {"ok":true,"cmd":"hello","protocol":1,"firmware":"eieiai-0.1.0","board":"megapi","mcu":"atmega2560","capabilities":["json","lookahead","eeprom","baud-115200"]}\r\n

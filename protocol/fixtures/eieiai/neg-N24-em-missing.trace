@@ -1,0 +1,9 @@
+# N24 - EM with no args is rejected, never silence (annex N24)
+scenario: eieiai-neg-N24-em-missing
+profile: eieiai
+source: protocol/ebb-commands.md 5.3 (N24; DEC6)
+precondition: deliberate divergence from legacy silence (N8)
+
+--> EM\r
+<-- unknown CMD\r\n
+

@@ -1,0 +1,11 @@
+# SL - stock range 0-127, accept at the bound (matrix 4.7)
+scenario: eieiai-sl-set-layer
+profile: eieiai
+source: protocol/ebb-commands.md 4.7 (DEC10)
+
+--> SL,4\r
+<-- OK\r\n
+
+--> SL,127\r
+<-- OK\r\n
+

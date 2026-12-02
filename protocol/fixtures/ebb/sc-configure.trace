@@ -1,0 +1,15 @@
+# servo endpoints and accepted params (matrix 3.2b)
+scenario: ebb-sc-configure
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 3.2b (E2 SC)
+precondition: param 4 = servo_min = pen up, param 5 = servo_max = pen down
+precondition: (official polarity); values in EBB servo units, 83.3 ns each
+notes: v1 pins only params 4/5 for ebb; reset defaults are never relied on (DEC8)
+
+--> SC,4,8000\r
+<-- OK\r\n
+
+--> SC,5,16000\r
+<-- OK\r\n
+

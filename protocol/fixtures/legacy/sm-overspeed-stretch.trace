@@ -1,0 +1,11 @@
+# over-speed SM is silently stretched (matrix 3.6)
+scenario: legacy-sm-overspeed-stretch
+profile: legacy
+source: protocol/ebb-commands.md 3.6 (HF:10-13, AS:289-293, EP 5/9)
+precondition: commanded 40,000 steps/s clamped to the 2,000 steps/s ceiling
+timing: silent stretch - motion lasts ~2,000 ms, not the commanded 100 ms; no
+timing: error and no clamp notice ever appear on the wire
+
+--> SM,100,0,4000\r
+<-- OK\r\n
+

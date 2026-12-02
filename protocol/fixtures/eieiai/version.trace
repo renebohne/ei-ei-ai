@@ -1,0 +1,13 @@
+# identity handshake - both cases answered (matrix 3.1)
+scenario: eieiai-version
+profile: eieiai
+source: protocol/ebb-commands.md 3.1 (DEC3 + DEC24, plan 5.6)
+precondition: no OK after the version line; both cases answered; the
+precondition: all-lowercase eieiai token is load-bearing for the detection greps
+
+--> v\r
+<-- EBBv13_and_above Protocol emulated by eieiai V0.1\r\n
+
+--> V\r
+<-- EBBv13_and_above Protocol emulated by eieiai V0.1\r\n
+

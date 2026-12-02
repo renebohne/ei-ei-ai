@@ -1,0 +1,9 @@
+# N1 - QM is not registered (annex N1)
+scenario: legacy-neg-N01-qm
+profile: legacy
+source: protocol/ebb-commands.md 3.7, 5.2 (N1; FI:3-18, FI:258-260, HF:37-39)
+precondition: legacy registers exactly 16 commands (FI:3-18) - QM is not among them
+
+--> QM\r
+<-- unknown CMD\r\n
+

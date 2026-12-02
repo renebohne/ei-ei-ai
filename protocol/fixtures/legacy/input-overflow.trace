@@ -1,0 +1,18 @@
+# the 63-char input buffer - overflow chars are dropped, the line runs (matrix 2.1, 5.2)
+scenario: legacy-input-overflow
+profile: legacy
+source: protocol/ebb-commands.md 2.1, 5.2 (SC.h:37-39, SC:73-128)
+precondition: the buffer holds 63 printable chars; characters beyond 63 are
+precondition: silently DROPPED and the truncated line still executes - the oracle
+precondition: else-branch discards only the overflowing char, the CR still processes
+notes: pinned by issue 003 from the read-only oracle; the matrix/EP phrase "overflow
+notes: silently discarded" refers to the overflow characters, not the whole line - if
+notes: that reading is rejected, the spec and this fixture change together
+notes: probe 1 is 64 chars, probe 2 is 64 chars
+
+--> ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ\r
+<-- unknown CMD\r\n
+
+--> SL,4XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXY\r
+<-- OK\r\n
+

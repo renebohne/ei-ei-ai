@@ -1,0 +1,10 @@
+# zero-step SM - the unserviced dead window (matrix 3.6)
+scenario: legacy-sm-delay-deadwindow
+profile: legacy
+source: protocol/ebb-commands.md 3.6 (FI:99-102, EP 9)
+timing: ACK, then delay(duration) with serial unserviced - a dead window;
+timing: never write into it (matrix 2.3)
+
+--> SM,500,0,0\r
+<-- OK\r\n
+

@@ -1,0 +1,23 @@
+# EM does NOT zero QS on eieiai (matrix 3.2 interaction, DEC23)
+scenario: eieiai-qs-em-not-zeroed
+profile: eieiai
+source: protocol/ebb-commands.md 3.2 interaction, 4.1 (DEC23)
+precondition: after a completed 400,0 move, EM,1,1 leaves the step positions intact
+precondition: (DEC23 - deliberate divergence from stock >=2.6.2); CS is the only
+precondition: zeroing primitive; pause/resume depends on this
+notes: byte values synthesized by issue 003 from the DEC23 rule + the 4.1 move row
+
+--> CS\r
+<-- OK\r\n
+
+--> SM,1000,400,0\r
+<-- OK\r\n
+
+@advance-time 1000
+
+--> EM,1,1\r
+<-- OK\r\n
+
+--> QS\r
+<-- 400,0\r\nOK\r\n
+

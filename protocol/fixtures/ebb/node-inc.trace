@@ -1,0 +1,16 @@
+# NI - intended 32-bit increment (matrix 4.3)
+scenario: ebb-node-inc
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 4.3 (E2 NI/QN)
+precondition: node count seeded to 5 by the preceding SN
+
+--> SN,5\r
+<-- OK\r\n
+
+--> NI\r
+<-- OK\r\n
+
+--> QN\r
+<-- 6\r\nOK\r\n
+

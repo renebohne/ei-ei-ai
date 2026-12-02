@@ -1,0 +1,14 @@
+# case-insensitive commands, CR or LF terminators (matrix 2.1)
+scenario: eieiai-framing-case-and-lf
+profile: eieiai
+source: protocol/ebb-commands.md 2.1 (plan 5.6)
+precondition: probes derived from the pinned framing rules applied to the pinned
+precondition: SM accept row - lowercase sm and an LF-terminated request both work
+notes: guards the splitter-relevant framing rules (matrix 2.3 feeds issue 015)
+
+--> sm,1000,400\r
+<-- OK\r\n
+
+--> SM,1000,400,0\n
+<-- OK\r\n
+

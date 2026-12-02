@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 019 fixture: well-formed SVG with nothing drawable. Import succeeds,
+     returns no polylines and an EMPTY skip report (<title> is never
+     rendered by spec, so it is silently ignored, not reported). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Empty design</title>
+</svg>

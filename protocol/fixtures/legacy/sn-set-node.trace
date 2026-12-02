@@ -1,0 +1,8 @@
+# SN - atoi into the node counter (matrix 4.5)
+scenario: legacy-sn-set-node
+profile: legacy
+source: protocol/ebb-commands.md 4.5 (FI:62-73)
+
+--> SN,42\r
+<-- OK\r\n
+

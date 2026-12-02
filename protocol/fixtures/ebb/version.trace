@@ -1,0 +1,15 @@
+# identity handshake - the detection probe (matrix 3.1)
+scenario: ebb-version
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 3.1 (E2 V, E2 Syntax)
+precondition: doc-quoted example version substring 2.4.2 - field units run
+precondition: 2.6.x-2.8.x where only the substring varies, never the format
+notes: no OK after the version line; commands are case-insensitive
+
+--> V\r
+<-- EBBv13_and_above EB Firmware Version 2.4.2\r\n
+
+--> v\r
+<-- EBBv13_and_above EB Firmware Version 2.4.2\r\n
+

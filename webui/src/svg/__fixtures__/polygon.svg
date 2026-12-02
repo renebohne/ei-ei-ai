@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 019 fixture: polygon, closed by an appended final point equal to the
+     first (SVG 1.1 section 9.7 path mapping ends in closepath). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <polygon points="10,10 30,10 20,30" fill="lime" stroke="purple"/>
+</svg>

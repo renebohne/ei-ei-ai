@@ -1,0 +1,12 @@
+# N25 - invalid value and missing arg, one error line (annex N25)
+scenario: eieiai-neg-N25-sp-invalid
+profile: eieiai
+source: protocol/ebb-commands.md 3.3, 5.3 (N25; DEC6)
+precondition: a single error line, never the legacy double response (N10)
+
+--> SP,2\r
+<-- unknown CMD\r\n
+
+--> SP\r
+<-- unknown CMD\r\n
+

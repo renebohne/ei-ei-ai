@@ -1,0 +1,26 @@
+# SC with inverted params 4/5 (matrix 3.2b)
+scenario: legacy-sc-configure
+profile: legacy
+source: protocol/ebb-commands.md 3.2b (FI:225-246, EP 4)
+precondition: params 4/5 are INVERTED vs stock - param 5 sets pen-UP
+precondition: ((value-6000)/133.3 -> 52 deg), param 4 sets pen-DOWN (-> 60 deg);
+precondition: params 6/7 accepted-ignored; 11/12 stored-unused
+
+--> SC,5,13000\r
+<-- OK\r\n
+
+--> SC,4,14000\r
+<-- OK\r\n
+
+--> SC,6,1\r
+<-- OK\r\n
+
+--> SC,7,1\r
+<-- OK\r\n
+
+--> SC,11,50\r
+<-- OK\r\n
+
+--> SC,12,50\r
+<-- OK\r\n
+

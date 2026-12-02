@@ -1,0 +1,12 @@
+# N19 - duration out of range (annex N19)
+scenario: eieiai-neg-N19-sm-duration
+profile: eieiai
+source: protocol/ebb-commands.md 3.6, 5.3 (N19; DEC5 + DEC6)
+precondition: duration range 1-65535 ms
+
+--> SM,65536,400,0\r
+<-- unknown CMD\r\n
+
+--> SM,0,400,0\r
+<-- unknown CMD\r\n
+

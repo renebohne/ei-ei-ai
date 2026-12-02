@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 019 fixture: paths that parse but contain no drawable geometry
+     (empty d, moveto-only d, missing d) — all reported, none an error.
+     Aggregated: { tag: path, reason: empty, count: 3 }. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <path d="" stroke="#111"/>
+  <path d="M 10 10" stroke="#222"/>
+  <path stroke="#333"/>
+  <rect x="10" y="10" width="20" height="20" stroke="#444" stroke-width="3"/>
+</svg>

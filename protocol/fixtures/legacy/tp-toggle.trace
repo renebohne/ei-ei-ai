@@ -1,0 +1,27 @@
+# TP toggle and the unserviced delay (matrix 3.4)
+scenario: legacy-tp-toggle
+profile: legacy
+source: protocol/ebb-commands.md 3.4 (FI:148-173, EP 9)
+precondition: explicit SC,4/SC,5 (DEC8); boot penState==penUpPos, so the first TP
+precondition: toggles down and the second toggles up
+timing: pre-ACK block on the current move; OK; then a post-ACK delay with serial
+timing: unserviced - 500 ms default when the arg is omitted (FI:151-153)
+
+--> SC,5,13000\r
+<-- OK\r\n
+
+--> SC,4,14000\r
+<-- OK\r\n
+
+--> TP\r
+<-- OK\r\n
+
+--> QP\r
+<-- 0\r\nOK\r\n
+
+--> TP,300\r
+<-- OK\r\n
+
+--> QP\r
+<-- 1\r\nOK\r\n
+

@@ -1,0 +1,23 @@
+# QP reflects started pen actions, never queued ones (matrix 3.5, DEC14)
+scenario: eieiai-qp-queued-not-started
+profile: eieiai
+source: protocol/ebb-commands.md 3.5 (DEC14, mirror of E2 QP)
+precondition: a two-axis SM is executing; SP,0 sits queued behind it and has NOT
+precondition: started; no sim-time passes between the SP and the QP
+notes: QP reports the most recent STARTED pen action - still up
+
+--> SC,4,12000\r
+<-- OK\r\n
+
+--> SC,5,16000\r
+<-- OK\r\n
+
+--> SM,1000,400,0\r
+<-- OK\r\n
+
+--> SP,0\r
+<-- OK\r\n
+
+--> QP\r
+<-- 1\r\nOK\r\n
+

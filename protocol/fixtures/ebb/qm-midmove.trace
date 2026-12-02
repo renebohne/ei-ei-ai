@@ -1,0 +1,16 @@
+# query motors mid-move (matrix 3.7)
+scenario: ebb-qm-midmove
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 3.7 (E2 QM)
+precondition: one two-axis move executing, FIFO empty
+timing: QM issued 100 ms into a 1000 ms move (sim-time controlled)
+
+--> SM,1000,250,-766\r
+<-- OK\r\n
+
+@advance-time 100
+
+--> QM\r
+<-- QM,1,1,1,0\n\r
+

@@ -1,0 +1,11 @@
+# query pen at boot (matrix 3.5)
+scenario: ebb-qp-pen-boot
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 3.5, 2.2 (E2 QP, E2 TP boot claim)
+precondition: boot state - pen up
+notes: data line ends LF-CR (the one hostile framing ebb quirk)
+
+--> QP\r
+<-- 1\n\rOK\r\n
+

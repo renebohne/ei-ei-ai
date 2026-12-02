@@ -1,0 +1,17 @@
+# SC value ranges mirror stock (matrix 3.2b, DEC15)
+scenario: eieiai-sc-range-rejected
+profile: eieiai
+source: protocol/ebb-commands.md 3.2b (DEC15 + DEC6)
+precondition: ranges mirror stock - SC,4/5 value 1-65535, SC,11/12 value 0-65535;
+precondition: out-of-range hits the uniform error line; the probe values are the
+precondition: issue-003 pin (the matrix pins the ranges, not example probes)
+
+--> SC,4,0\r
+<-- unknown CMD\r\n
+
+--> SC,5,65536\r
+<-- unknown CMD\r\n
+
+--> SC,11,65536\r
+<-- unknown CMD\r\n
+

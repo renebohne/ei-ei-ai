@@ -1,0 +1,23 @@
+# toggle pen (matrix 3.4), pen state asserted via QP (matrix 3.5)
+scenario: ebb-tp-toggle
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 3.4 (E2 TP), 3.5 (E2 QP)
+precondition: explicit SC,4/SC,5 (DEC8); boot pen up, so the first TP toggles down
+timing: TP is immediate on v2.x; duration omitted -> 0 ms
+
+--> SC,4,8000\r
+<-- OK\r\n
+
+--> SC,5,16000\r
+<-- OK\r\n
+
+--> TP\r
+<-- OK\r\n
+
+--> QP\r
+<-- 0\n\rOK\r\n
+
+--> TP,300\r
+<-- OK\r\n
+

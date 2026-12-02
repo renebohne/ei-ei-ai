@@ -1,0 +1,9 @@
+# N11 - SM with missing step args (annex N11)
+scenario: legacy-neg-N11-sm-missing
+profile: legacy
+source: protocol/ebb-commands.md 3.6, 5.2 (N11; FI:92-95, HF:61-81)
+precondition: missing step args - parseSMArgs fails
+
+--> SM,1000\r
+<-- unknown CMD\r\n
+

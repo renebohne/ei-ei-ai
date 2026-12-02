@@ -1,0 +1,14 @@
+# N9 - SC with a known param but no value sends nothing (annex N9)
+scenario: legacy-neg-N09-sc-silence
+profile: legacy
+source: protocol/ebb-commands.md 5.2 (N9; FI:225, EP 7)
+precondition: SC,4 with the value missing - the outer condition is false
+notes: silence = zero bytes within the timeout; the follow-up SC,6,1 proves the
+notes: parser survived
+
+--> SC,4\r
+<-- @silence
+
+--> SC,6,1\r
+<-- OK\r\n
+

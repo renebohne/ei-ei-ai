@@ -1,0 +1,9 @@
+# identity handshake - lowercase v only (matrix 3.1)
+scenario: legacy-version
+profile: legacy
+source: protocol/ebb-commands.md 3.1 (ED:29, FI:253-256, EP 2)
+precondition: no OK after the version line
+
+--> v\r
+<-- EBBv13_and_above Protocol emulated by Eggduino-Firmware V1.6a\r\n
+

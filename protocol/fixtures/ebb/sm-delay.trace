@@ -1,0 +1,10 @@
+# zero-step SM is the FIFO delay primitive (matrix 3.6)
+scenario: ebb-sm-delay
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 3.6 (E2 SM)
+timing: both steps zero -> 500 ms delay inside the FIFO
+
+--> SM,500,0,0\r
+<-- OK\r\n
+

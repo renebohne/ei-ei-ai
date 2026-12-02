@@ -1,0 +1,8 @@
+# JSON management channel: config.get returns stored MachineConfig
+scenario: eieiai-config-get
+profile: eieiai
+channel: json
+source: protocol/json-channel.md 2.3
+
+--> {"cmd":"config.get"}\n
+<-- {"ok":true,"cmd":"config.get","configSource":"stored","config":{"eggAxis":"motor1","motor1":{"stepsPerRev":200,"microstepping":16,"invertDirection":false,"pins":{"step":"D2","dir":"D5","enable":"D8"}},"motor2":{"stepsPerRev":200,"microstepping":16,"invertDirection":false,"pins":{"step":"D3","dir":"D6","enable":"D8"}},"servo":{"upPosition":16000,"downPosition":20000,"invertDirection":false,"raiseDelayMs":250,"lowerDelayMs":250,"pin":"D4"},"motion":{"maxSpeedSps":2000,"maxAccelSps2":8000,"junctionDeviation":0.05},"safety":{"idleTimeoutMs":10000}}}\r\n

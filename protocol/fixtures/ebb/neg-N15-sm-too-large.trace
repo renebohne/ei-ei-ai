@@ -1,0 +1,11 @@
+# N15 - SM above the 24-bit step bound (matrix 3.6 / annex N15)
+scenario: ebb-neg-N15-sm-too-large
+profile: ebb
+d9: true
+source: protocol/ebb-commands.md 3.6, 5.1 (N15; E2 SM + UBW error list)
+precondition: one step beyond the 24-bit bound - rejected since v2.2.8 and the move is not executed
+precondition: error bytes are the UBW-derived family form, undocumented in E2 (D9)
+
+--> SM,1000,16777216,0\r
+<-- !6 Err:Invalid parameter value\r\n
+

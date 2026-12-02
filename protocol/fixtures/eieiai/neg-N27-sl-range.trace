@@ -1,0 +1,11 @@
+# N27 - SL outside 0-127 (annex N27)
+scenario: eieiai-neg-N27-sl-range
+profile: eieiai
+source: protocol/ebb-commands.md 4.7, 5.3 (N27; DEC10 + DEC6)
+
+--> SL,128\r
+<-- unknown CMD\r\n
+
+--> SL,-1\r
+<-- unknown CMD\r\n
+

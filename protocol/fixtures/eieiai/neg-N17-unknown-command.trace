@@ -1,0 +1,9 @@
+# N17 - unknown command (annex N17)
+scenario: eieiai-neg-N17-unknown-command
+profile: eieiai
+source: protocol/ebb-commands.md 5.3 (N17; DEC6)
+precondition: one uniform error line for unknown commands
+
+--> ZZ\r
+<-- unknown CMD\r\n
+

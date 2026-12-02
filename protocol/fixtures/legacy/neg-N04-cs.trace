@@ -1,0 +1,8 @@
+# N4 - CS is not registered (annex N4)
+scenario: legacy-neg-N04-cs
+profile: legacy
+source: protocol/ebb-commands.md 4.2, 5.2 (N4; FI:3-18)
+
+--> CS\r
+<-- unknown CMD\r\n
+

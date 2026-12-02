@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 019 fixture: no viewBox — falls back to the width/height attributes
+     as the design extent in user units (plain numbers = user units).
+     objectWidthMm=200 -> scale 2 mm/user-unit. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50">
+  <rect x="10" y="10" width="80" height="30" stroke="#556" stroke-width="2"/>
+</svg>

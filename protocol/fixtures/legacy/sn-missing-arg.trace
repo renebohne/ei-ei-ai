@@ -1,0 +1,8 @@
+# SN with no args (matrix 4.5)
+scenario: legacy-sn-missing-arg
+profile: legacy
+source: protocol/ebb-commands.md 4.5 (FI:70-72)
+
+--> SN\r
+<-- unknown CMD\r\n
+

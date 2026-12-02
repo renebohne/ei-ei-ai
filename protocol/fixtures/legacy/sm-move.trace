@@ -1,0 +1,14 @@
+# SM - blocking ACK-before-motion semantics (matrix 3.6)
+scenario: legacy-sm-move
+profile: legacy
+source: protocol/ebb-commands.md 3.6 (FI:85-105, HF:83-131, EP 5/6)
+precondition: arg2 = pen axis, arg3 = rotation axis (wire-abstract, matrix 2.6)
+timing: the handler blocks on the previous move BEFORE the ACK; OK precedes the
+timing: new motion; stepping runs asynchronously in loop()
+
+--> SM,1000,0,-200\r
+<-- OK\r\n
+
+--> SM,1000,400,0\r
+<-- OK\r\n
+

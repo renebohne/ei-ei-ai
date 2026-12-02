@@ -1,0 +1,20 @@
+# motor enable - the second-arg-wins quirk (matrix 3.2)
+scenario: legacy-em-enable
+profile: legacy
+source: protocol/ebb-commands.md 3.2 (FI:175-212)
+precondition: two-arg form uses the SECOND argument - the first is ignored
+precondition: (the cheat, FI:199, EP 4)
+timing: immediate; the parser runs between steps during motion, so EM can land mid-move
+
+--> EM,1\r
+<-- OK\r\n
+
+--> EM,0\r
+<-- OK\r\n
+
+--> EM,5,1\r
+<-- OK\r\n
+
+--> EM,2,0\r
+<-- OK\r\n
+

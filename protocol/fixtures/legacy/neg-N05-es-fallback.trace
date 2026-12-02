@@ -1,0 +1,14 @@
+# N5 - ES is not registered; EM,0 is the stop fallback (annex N5, DEC2)
+scenario: legacy-neg-N05-es-fallback
+profile: legacy
+source: protocol/ebb-commands.md 3.9, 5.2 (N5; FI:3-18; DEC2 fallback encoding)
+precondition: ES is not registered; the legacy stop fallback is EM,0 (DEC2)
+timing: EM,0 is parsed between steps during motion but cannot interrupt the
+timing: pre-ACK wait or land inside a post-ACK delay window (EP 9)
+
+--> ES\r
+<-- unknown CMD\r\n
+
+--> EM,0\r
+<-- OK\r\n
+

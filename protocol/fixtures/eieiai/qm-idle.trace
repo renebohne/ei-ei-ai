@@ -1,0 +1,11 @@
+# QM at boot - uniform framing (matrix 3.7, 2.2)
+scenario: eieiai-qm-idle
+profile: eieiai
+source: protocol/ebb-commands.md 3.7, 2.2 (DEC1 + DEC7)
+precondition: boot - no motion executing or queued
+notes: field content mirrors stock, framing uniform - the data line ends CR-LF and
+notes: OK is appended (unlike stock's bare LF-CR form)
+
+--> QM\r
+<-- QM,0,0,0,0\r\nOK\r\n
+
