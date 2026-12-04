@@ -1,4 +1,5 @@
 import type { EbbClient } from '../ebb/client.js';
+import type { GrblClient } from '../gcode/grbl-client.js';
 import {
   createObjectPreset,
   type ObjectDimensions,
@@ -22,8 +23,13 @@ import {
   type ProcessedJob,
 } from '../processing/pipeline.js';
 import { buildAiSvgPrompt } from '../processing/ai-prompt.js';
+import { buildExportFilename, ebbServoToGrblS, jobToGcode } from '../job/gcode.js';
+import { jobToEbb } from '../job/ebb-export.js';
+import { formatStorageBytes, uploadEbbJobToDevice } from '../job/device-job.js';
+import { workerSleep } from './worker-timer.js';
 import type { DetectionResult } from '../profiles/detect.js';
 import { PROFILES } from '../profiles/profiles.js';
+import { EXAMPLE_DESIGN_GROUPS, getExampleDesignSvg } from './example-designs.js';
 import type { EggBotConfigBundle } from '../profiles/config-io.js';
 import {
   effectiveServoPositions,
@@ -39,6 +45,7 @@ import {
   type StampKind,
   type StrokeFontId,
 } from '../svg/stamps.js';
+import { listCustomFonts, loadCustomFont } from '../svg/custom-fonts.js';
 import {
   composeLayersToArtwork,
   createStampLayer,
@@ -48,10 +55,23 @@ import {
   type ArtworkLayer,
 } from '../processing/layers.js';
 
+export interface DeviceJobInfo {
+  supported: boolean;
+  storageFreeBytes?: number;
+  storageTotalBytes?: number;
+  jobState?: 'idle' | 'running' | 'paused';
+  jobName?: string;
+  jobBytesDone?: number;
+  jobBytesTotal?: number;
+}
+
 export interface MainTabDeps {
   getSettings: () => MachineSettings;
-  getSession: () => { result: DetectionResult; client: EbbClient } | null;
+  getSession: () => { result: DetectionResult; client: EbbClient; grblClient?: GrblClient } | null;
+  getMotorsEnabled?: () => boolean;
+  onMotorsEnabledChanged?: (enabled: boolean) => void;
   onHardwareStateChanged?: () => void;
+  getDeviceJobInfo?: () => DeviceJobInfo;
 }
 
 export interface MainTabController {
@@ -81,7 +101,8 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
   let optimizeTravel = true;
   let artOffsetLon = 0;
   let artOffsetLat = 0;
-  let artScalePct = 100;
+  let artScaleXPct = 100;
+  let artScaleYPct = 100;
   let artRotateDeg = 0;
 
   let layers: ArtworkLayer[] = [];
@@ -102,6 +123,11 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
   let plotRunning = false;
   let plotPaused = false;
   let plotAborted = false;
+  let simParkedHome = false;
+  let streamProgressPct: number | null = null;
+  let hwStatusOverride: string | null = null;
+  let lastSeenSession = deps.getSession();
+  let deviceSpeedTimer: ReturnType<typeof setTimeout> | null = null;
   let abortStopPromise: Promise<void> | null = null;
   let hardwareSpeed = 1;
 
@@ -120,6 +146,15 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
           Load SVG
           <input type="file" accept=".svg,image/svg+xml" data-role="svg-input" hidden />
         </label>
+        <select class="select" data-role="example-select" style="width:auto;padding:4px 8px;">
+          <option value="">Examples…</option>
+          ${EXAMPLE_DESIGN_GROUPS.map(
+            (g) =>
+              `<optgroup label="${g.label}">${g.items
+                .map((it) => `<option value="${it.path}">${it.label}</option>`)
+                .join('')}</optgroup>`,
+          ).join('')}
+        </select>
         <button type="button" class="btn btn-sm" data-role="add-text">+ Text</button>
         <select class="select" data-role="stamp-select" style="width:auto;padding:4px 8px;">
           <option value="">+ Graphic…</option>
@@ -157,8 +192,12 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
             <input class="input mono" type="number" value="0" min="-60" max="60" step="2" data-role="art-y" />
           </label>
           <label class="field">
-            <span class="field-label">Scale (%)</span>
-            <input class="input mono" type="number" value="100" min="10" max="250" step="5" data-role="art-scale" />
+            <span class="field-label">Scale X / Rot (%)</span>
+            <input class="input mono" type="number" value="100" min="10" max="250" step="5" data-role="art-scale-x" />
+          </label>
+          <label class="field">
+            <span class="field-label">Scale Y / Arm (%)</span>
+            <input class="input mono" type="number" value="100" min="10" max="250" step="5" data-role="art-scale-y" />
           </label>
           <label class="field">
             <span class="field-label">Rotate (°)</span>
@@ -231,6 +270,14 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
           <span class="field-label">Hatch Angle (°)</span>
           <input class="input mono" type="number" min="0" max="180" step="15" value="45" data-role="hatch-angle" />
         </label>
+        <label class="field">
+          <span class="field-label">Speed (%)</span>
+          <input class="input mono" type="number" min="25" max="200" step="5" value="100" data-role="pen-speed" />
+        </label>
+        <label class="field">
+          <span class="field-label">Depth Offset</span>
+          <input class="input mono" type="number" min="-2000" max="2000" step="50" value="0" data-role="pen-depth-offset" />
+        </label>
       </div>
       <label class="checkbox-row">
         <input type="checkbox" data-role="single-pen" checked />
@@ -270,8 +317,8 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
       </div>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
         <span class="card-subtitle" data-role="est-time">Est. time: —</span>
-        <button type="button" class="btn btn-sm" data-role="export-3d" disabled>Export 3D PNG</button>
-        <button type="button" class="btn btn-sm" data-role="export-flat" disabled>Export Flat PNG</button>
+        <button type="button" class="btn btn-sm" data-role="export-gcode" disabled>Export G-Code</button>
+        <button type="button" class="btn btn-sm" data-role="export-ebb" disabled>Export EBB</button>
       </div>
     </div>
 
@@ -283,33 +330,52 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
     </div>
 
     <div class="playback-bar">
-      <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:200px;">
-        <button type="button" class="btn btn-sm" data-role="sim-play" disabled>▶ Simulate</button>
-        <input type="range" min="0" max="100" value="0" data-role="sim-scrub" style="flex:1;max-width:160px;" disabled />
-        <select class="select" data-role="sim-speed" style="width:auto;padding:4px 8px;">
-          <option value="0.25">0.25×</option>
-          <option value="1">1×</option>
-          <option value="5" selected>5×</option>
-          <option value="20">20×</option>
-          <option value="50">50×</option>
-        </select>
+      <div class="playback-row">
+        <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:240px;">
+          <span class="playback-group-label">Simulator</span>
+          <button type="button" class="btn btn-sm" data-role="sim-step-back" title="Step simulator backward 5%" disabled>&laquo;</button>
+          <button type="button" class="btn btn-sm" data-role="sim-play" title="Play / Pause 3D simulator" disabled>▶</button>
+          <button type="button" class="btn btn-sm" data-role="sim-step-fwd" title="Step simulator forward 5%" disabled>&raquo;</button>
+          <span class="pill-badge" data-role="sim-progress" style="min-width:44px;text-align:center;">0%</span>
+          <select class="select" data-role="sim-speed" title="3D simulator playback speed" style="width:auto;padding:4px 8px;">
+            <option value="0.25">0.25×</option>
+            <option value="1">1×</option>
+            <option value="5" selected>5×</option>
+            <option value="20">20×</option>
+            <option value="50">50×</option>
+          </select>
+        </div>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <label class="field" style="flex-direction:row;align-items:center;gap:6px;">
-          <span class="field-label">Plot Speed</span>
-          <input type="range" min="10" max="500" step="5" value="100" data-role="plot-speed" style="width:110px;" />
-          <span class="pill-badge" data-role="plot-speed-val" style="min-width:48px;text-align:center;">1.00×</span>
-        </label>
-        <button type="button" class="btn btn-primary" data-role="plot-start" disabled>Send to Hardware</button>
-        <button type="button" class="btn" data-role="plot-pause" disabled>Pause</button>
-        <button type="button" class="btn btn-danger" data-role="plot-abort" disabled>Abort</button>
-        <button type="button" class="btn" data-role="motors-disable" disabled>Disable Motors</button>
+      <div class="playback-row">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="playback-group-label">Hardware</span>
+          <label class="field" style="flex-direction:row;align-items:center;gap:6px;" title="Live hardware plot speed multiplier">
+            <span class="field-label">Speed</span>
+            <input type="range" min="10" max="500" step="5" value="100" data-role="plot-speed" style="width:100px;" />
+            <span class="pill-badge" data-role="plot-speed-val" style="min-width:48px;text-align:center;">1.00×</span>
+          </label>
+          <span class="pill-badge" data-role="device-storage-badge" style="display:none;"></span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-primary" data-role="plot-start" title="Stream plot live to hardware" disabled style="display:inline-flex;align-items:center;gap:5px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            <span>Stream</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-primary" data-role="plot-upload-run" title="Upload .ebb job to device flash and run autonomously" style="display:none;align-items:center;gap:5px;" disabled>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span>Upload+Run</span>
+          </button>
+          <button type="button" class="btn btn-sm" data-role="plot-pause" disabled>Pause</button>
+          <button type="button" class="btn btn-sm btn-danger" data-role="plot-abort" disabled>Abort</button>
+          <button type="button" class="btn btn-sm" data-role="motors-disable" disabled>Disable Motors</button>
+        </div>
       </div>
     </div>
   `;
 
   // ── Element Refs ─────────────────────────────────────────────────────────
   const svgInput = sidebar.querySelector<HTMLInputElement>('[data-role="svg-input"]')!;
+  const exampleSelect = sidebar.querySelector<HTMLSelectElement>('[data-role="example-select"]')!;
   const svgBadge = sidebar.querySelector<HTMLElement>('[data-role="svg-badge"]')!;
   const svgInfo = sidebar.querySelector<HTMLElement>('[data-role="svg-info"]')!;
   const addTextBtn = sidebar.querySelector<HTMLButtonElement>('[data-role="add-text"]')!;
@@ -378,7 +444,8 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
   });
   const artXEl = sidebar.querySelector<HTMLInputElement>('[data-role="art-x"]')!;
   const artYEl = sidebar.querySelector<HTMLInputElement>('[data-role="art-y"]')!;
-  const artScaleEl = sidebar.querySelector<HTMLInputElement>('[data-role="art-scale"]')!;
+  const artScaleXEl = sidebar.querySelector<HTMLInputElement>('[data-role="art-scale-x"]')!;
+  const artScaleYEl = sidebar.querySelector<HTMLInputElement>('[data-role="art-scale-y"]')!;
   const artRotEl = sidebar.querySelector<HTMLInputElement>('[data-role="art-rot"]')!;
 
   const presetEl = sidebar.querySelector<HTMLSelectElement>('[data-role="object-preset"]')!;
@@ -395,23 +462,29 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
   const colorMapList = sidebar.querySelector<HTMLElement>('[data-role="color-map-list"]')!;
 
   const hatchAngleEl = sidebar.querySelector<HTMLInputElement>('[data-role="hatch-angle"]')!;
+  const penSpeedEl = sidebar.querySelector<HTMLInputElement>('[data-role="pen-speed"]')!;
+  const penDepthOffsetEl = sidebar.querySelector<HTMLInputElement>('[data-role="pen-depth-offset"]')!;
   const sphericalCompEl = sidebar.querySelector<HTMLInputElement>('[data-role="spherical-comp"]')!;
   const travelOptEl = sidebar.querySelector<HTMLInputElement>('[data-role="travel-opt"]')!;
 
   const stepBtns = Array.from(viewport.querySelectorAll<HTMLButtonElement>('[data-step]'));
   const estTimeEl = viewport.querySelector<HTMLElement>('[data-role="est-time"]')!;
-  const export3dBtn = viewport.querySelector<HTMLButtonElement>('[data-role="export-3d"]')!;
-  const exportFlatBtn = viewport.querySelector<HTMLButtonElement>('[data-role="export-flat"]')!;
+  const exportGcodeBtn = viewport.querySelector<HTMLButtonElement>('[data-role="export-gcode"]')!;
+  const exportEbbBtn = viewport.querySelector<HTMLButtonElement>('[data-role="export-ebb"]')!;
   const canvasHost = viewport.querySelector<HTMLElement>('[data-role="canvas-host"]')!;
+  const simStepBackBtn = viewport.querySelector<HTMLButtonElement>('[data-role="sim-step-back"]')!;
   const simPlayBtn = viewport.querySelector<HTMLButtonElement>('[data-role="sim-play"]')!;
-  const simScrubEl = viewport.querySelector<HTMLInputElement>('[data-role="sim-scrub"]')!;
+  const simStepFwdBtn = viewport.querySelector<HTMLButtonElement>('[data-role="sim-step-fwd"]')!;
+  const simProgressEl = viewport.querySelector<HTMLElement>('[data-role="sim-progress"]')!;
   const simSpeedEl = viewport.querySelector<HTMLSelectElement>('[data-role="sim-speed"]')!;
   const plotSpeedEl = viewport.querySelector<HTMLInputElement>('[data-role="plot-speed"]')!;
   const plotSpeedValEl = viewport.querySelector<HTMLElement>('[data-role="plot-speed-val"]')!;
   const plotStartBtn = viewport.querySelector<HTMLButtonElement>('[data-role="plot-start"]')!;
+  const plotUploadRunBtn = viewport.querySelector<HTMLButtonElement>('[data-role="plot-upload-run"]')!;
   const plotPauseBtn = viewport.querySelector<HTMLButtonElement>('[data-role="plot-pause"]')!;
   const plotAbortBtn = viewport.querySelector<HTMLButtonElement>('[data-role="plot-abort"]')!;
   const motorsDisableBtn = viewport.querySelector<HTMLButtonElement>('[data-role="motors-disable"]')!;
+  const deviceStorageBadge = viewport.querySelector<HTMLElement>('[data-role="device-storage-badge"]')!;
 
   // ── 3D Viewer Lazy Loader ────────────────────────────────────────────────
   async function ensureViewer(): Promise<EggViewer3D | null> {
@@ -438,11 +511,12 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
       processedJob = null;
       simulator = null;
       estTimeEl.textContent = 'Est. time: —';
+      simStepBackBtn.disabled = true;
       simPlayBtn.disabled = true;
-      simScrubEl.disabled = true;
-      simScrubEl.value = '0';
-      export3dBtn.disabled = true;
-      exportFlatBtn.disabled = true;
+      simStepFwdBtn.disabled = true;
+      simProgressEl.textContent = '0%';
+      exportGcodeBtn.disabled = true;
+      exportEbbBtn.disabled = true;
       refreshConnectionState();
       return;
     }
@@ -462,7 +536,9 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
         transform: {
           offsetLonDeg: artOffsetLon,
           offsetLatDeg: artOffsetLat,
-          scale: Math.max(0.1, artScalePct / 100),
+          scale: Math.max(0.1, artScaleXPct / 100),
+          scaleX: Math.max(0.1, artScaleXPct / 100),
+          scaleY: Math.max(0.1, artScaleYPct / 100),
           rotateDeg: artRotateDeg,
         },
       },
@@ -474,11 +550,12 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
     const oob = processedJob.stats.outOfBoundsPoints;
     const oobText = oob > 0 ? ` · ⚠ ${oob} pts near chuck/tailstock` : '';
     estTimeEl.textContent = `Est. time: ${formatDuration(processedJob.stats.estimatedDurationMs)} · ${processedJob.stats.strokeCount} strokes${oobText}`;
+    simStepBackBtn.disabled = false;
     simPlayBtn.disabled = false;
-    simScrubEl.disabled = false;
-    simScrubEl.value = '0';
-    export3dBtn.disabled = false;
-    exportFlatBtn.disabled = false;
+    simStepFwdBtn.disabled = false;
+    simProgressEl.textContent = '0%';
+    exportGcodeBtn.disabled = false;
+    exportEbbBtn.disabled = false;
     refreshConnectionState();
     void renderCurrentPreview();
   }
@@ -493,13 +570,13 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
       const s = simulator.getState();
       v.renderSimulation(
         s.drawnSegments,
-        s.currentLonDeg,
-        s.currentLatDeg,
-        s.penDown,
+        simParkedHome ? 0 : s.currentLonDeg,
+        simParkedHome ? 0 : s.currentLatDeg,
+        simParkedHome ? false : s.penDown,
         s.activePen?.color,
         s.activePen?.tipWidthMm,
       );
-      simScrubEl.value = String(Math.round(s.progress * 100));
+      simProgressEl.textContent = simParkedHome ? '0%' : `${Math.round(s.progress * 100)}%`;
     }
   }
 
@@ -530,10 +607,7 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
   }
 
   // ── Artwork Events ───────────────────────────────────────────────────────
-  svgInput.addEventListener('change', async () => {
-    const file = svgInput.files?.[0];
-    if (!file) return;
-    const text = await file.text();
+  function loadSvgSource(text: string, name: string): void {
     try {
       const bandW = Math.PI * dims.equatorDiameterMm;
       const res = importSvg(text, { objectWidthMm: bandW, tolerance: 0.08 });
@@ -594,7 +668,7 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
         })),
       }));
       const svgLayer = createSvgLayer({
-        name: file.name,
+        name,
         width: docW,
         height: docH,
         strokes: normalizedStrokes,
@@ -609,12 +683,30 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
       selectedLayerId = svgLayer.id;
       syncArtworkFromLayers();
       renderLayersUI();
-      svgInfo.textContent = `${strokes.length} paths imported from ${file.name}`;
+      svgInfo.textContent = `${strokes.length} paths imported from ${name}`;
       renderColorMapUI();
       rebuildPipeline();
     } catch (err) {
       svgInfo.textContent = err instanceof Error ? err.message : 'Failed to parse SVG';
     }
+  }
+
+  svgInput.addEventListener('change', async () => {
+    const file = svgInput.files?.[0];
+    if (!file) return;
+    loadSvgSource(await file.text(), file.name);
+  });
+
+  exampleSelect.addEventListener('change', () => {
+    const relPath = exampleSelect.value;
+    if (!relPath) return;
+    exampleSelect.value = '';
+    const svgText = getExampleDesignSvg(relPath);
+    if (!svgText) {
+      svgInfo.textContent = `Example not found: ${relPath}`;
+      return;
+    }
+    loadSvgSource(svgText, relPath.split('/').pop() ?? relPath);
   });
 
   function syncArtworkFromLayers(): void {
@@ -704,10 +796,25 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
       .join('');
 
     if (sel.kind === 'text') {
-      const fontOptions = STROKE_FONTS.map(
-        (f) =>
-          `<option value="${f.id}" ${sel.font === f.id ? 'selected' : ''}>${f.label}</option>`,
-      ).join('');
+      const customFonts = listCustomFonts();
+      const fontOptions = [
+        `<optgroup label="Open Single-Line Fonts">`,
+        ...STROKE_FONTS.map(
+          (f) =>
+            `<option value="${f.id}" ${sel.font === f.id ? 'selected' : ''}>${f.label}</option>`,
+        ),
+        `</optgroup>`,
+        ...(customFonts.length > 0
+          ? [
+              `<optgroup label="Uploaded Fonts (.ttf / .otf)">`,
+              ...customFonts.map(
+                (f) =>
+                  `<option value="${f.id}" ${sel.font === f.id ? 'selected' : ''}>${f.label}</option>`,
+              ),
+              `</optgroup>`,
+            ]
+          : []),
+      ].join('');
       layerEditorEl.innerHTML = `
         <div class="field-label" style="margin-bottom:6px;">Selected Layer · Text</div>
         <div class="layer-editor-grid">
@@ -723,6 +830,13 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
             <span class="field-label">Size</span>
             <input class="input mono" type="number" min="4" max="80" step="1" value="${sel.fontSize}" data-edit="fontSize" />
           </label>
+          <div class="field" style="grid-column:1/-1;">
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button type="button" class="btn btn-sm" data-role="upload-font">+ Upload Font (.ttf / .otf)</button>
+              <input type="file" accept=".ttf,.otf,.woff" data-role="upload-font-file" style="display:none;" />
+              <span class="card-subtitle" style="margin:0;font-size:11px;">Outlines (or Hatch fill)</span>
+            </div>
+          </div>
           <label class="field" style="grid-column:1/-1;">
             <span class="field-label">Color</span>
             <div style="display:flex;gap:6px;align-items:center;">
@@ -806,8 +920,12 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
         <div class="field-label" style="margin-bottom:6px;">Selected Layer · SVG</div>
         <div class="layer-editor-grid">
           <label class="field">
-            <span class="field-label">Scale (%)</span>
+            <span class="field-label">Scale X (%)</span>
             <input class="input mono" type="number" min="10" max="250" step="5" value="${Math.round(sel.scale * 100)}" data-edit="scalePct" />
+          </label>
+          <label class="field">
+            <span class="field-label">Scale Y / Arm (%)</span>
+            <input class="input mono" type="number" min="10" max="250" step="5" value="${Math.round((sel.scaleY ?? sel.scale) * 100)}" data-edit="scaleYPct" />
           </label>
           <label class="field">
             <span class="field-label">Rotate (°)</span>
@@ -871,6 +989,9 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
         } else if (prop === 'scalePct') {
           sel.scale = Math.max(0.1, (Number(el.value) || 100) / 100);
           applyLayerChange();
+        } else if (prop === 'scaleYPct') {
+          sel.scaleY = Math.max(0.1, (Number(el.value) || 100) / 100);
+          applyLayerChange();
         } else if (prop === 'rotateDeg') {
           sel.rotateDeg = Number(el.value) || 0;
           applyLayerChange();
@@ -884,6 +1005,26 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
       };
       el.addEventListener(el.tagName === 'SELECT' || (el as HTMLInputElement).type === 'checkbox' ? 'change' : 'input', handler);
     });
+
+    const uploadFontBtn = layerEditorEl.querySelector<HTMLButtonElement>('[data-role="upload-font"]');
+    const uploadFontInput = layerEditorEl.querySelector<HTMLInputElement>('[data-role="upload-font-file"]');
+    if (uploadFontBtn && uploadFontInput && sel.kind === 'text') {
+      uploadFontBtn.addEventListener('click', () => uploadFontInput.click());
+      uploadFontInput.addEventListener('change', async () => {
+        const file = uploadFontInput.files?.[0];
+        if (!file) return;
+        try {
+          const buf = await file.arrayBuffer();
+          const entry = await loadCustomFont(file.name, buf);
+          sel.font = entry.id;
+          applyLayerChange();
+          renderLayersUI();
+          svgInfo.textContent = `Loaded font "${entry.label}"`;
+        } catch (err) {
+          svgInfo.textContent = `Font load error: ${err instanceof Error ? err.message : String(err)}`;
+        }
+      });
+    }
   }
 
   addTextBtn.addEventListener('click', () => {
@@ -947,11 +1088,12 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
     rebuildPipeline();
   });
 
-  [artXEl, artYEl, artScaleEl, artRotEl].forEach((el) =>
+  [artXEl, artYEl, artScaleXEl, artScaleYEl, artRotEl].forEach((el) =>
     el.addEventListener('input', () => {
       artOffsetLon = Number(artXEl.value) || 0;
       artOffsetLat = Number(artYEl.value) || 0;
-      artScalePct = Math.max(10, Number(artScaleEl.value) || 100);
+      artScaleXPct = Math.max(10, Number(artScaleXEl.value) || 100);
+      artScaleYPct = Math.max(10, Number(artScaleYEl.value) || 100);
       artRotateDeg = Number(artRotEl.value) || 0;
       rebuildPipeline();
     }),
@@ -990,6 +1132,8 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
     penTipEl.value = String(pen.tipWidthMm);
     penFillEl.value = pen.fillMode;
     hatchAngleEl.value = String(pen.hatchAngleDeg);
+    penSpeedEl.value = String(pen.speedPct ?? 100);
+    penDepthOffsetEl.value = String(pen.servoDownOffset ?? 0);
     penBadgeEl.textContent = `${pen.tipWidthMm} mm`;
     rebuildPipeline();
   });
@@ -1017,6 +1161,20 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
     const pen = pens.find((p) => p.id === penConfig.singlePenId) ?? pens[0];
     pen.hatchAngleDeg = Number(hatchAngleEl.value) || 45;
     hatchAngleDeg = pen.hatchAngleDeg;
+    rebuildPipeline();
+  });
+
+  penSpeedEl.addEventListener('change', () => {
+    const pen = pens.find((p) => p.id === penConfig.singlePenId) ?? pens[0];
+    pen.speedPct = Math.max(25, Math.min(200, Math.round(Number(penSpeedEl.value) || 100)));
+    penSpeedEl.value = String(pen.speedPct);
+    rebuildPipeline();
+  });
+
+  penDepthOffsetEl.addEventListener('change', () => {
+    const pen = pens.find((p) => p.id === penConfig.singlePenId) ?? pens[0];
+    pen.servoDownOffset = Math.max(-2000, Math.min(2000, Math.round(Number(penDepthOffsetEl.value) || 0)));
+    penDepthOffsetEl.value = String(pen.servoDownOffset);
     rebuildPipeline();
   });
 
@@ -1048,7 +1206,7 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
   function stopSimulation(): void {
     simPlaying = false;
     cancelAnimationFrame(simRafId);
-    simPlayBtn.textContent = '▶ Simulate';
+    simPlayBtn.textContent = '▶';
   }
 
   function simLoop(ts: number): void {
@@ -1070,20 +1228,27 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
     if (simPlaying) {
       stopSimulation();
     } else {
+      simParkedHome = false;
       if (simulator.getState().finished) simulator.reset();
       simPlaying = true;
       simLastTs = 0;
-      simPlayBtn.textContent = '⏸ Pause Sim';
+      simPlayBtn.textContent = '⏸';
       simRafId = requestAnimationFrame(simLoop);
     }
   });
 
-  simScrubEl.addEventListener('input', () => {
+  function stepSimulatorBy(delta: number): void {
     if (!simulator) return;
+    simParkedHome = false;
+    if (simPlaying) stopSimulation();
     if (previewStep !== 'simulator') selectStep('simulator');
-    simulator.seek(Number(simScrubEl.value) / 100);
+    const next = Math.max(0, Math.min(1, simulator.getState().progress + delta));
+    simulator.seek(next);
     void renderCurrentPreview();
-  });
+  }
+
+  simStepBackBtn.addEventListener('click', () => stepSimulatorBy(-0.05));
+  simStepFwdBtn.addEventListener('click', () => stepSimulatorBy(0.05));
 
   simSpeedEl.addEventListener('change', () => {
     simSpeed = Number(simSpeedEl.value) || 5;
@@ -1094,6 +1259,18 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
     const pct = Math.max(10, Math.min(500, Number(plotSpeedEl.value) || 100));
     hardwareSpeed = pct / 100;
     plotSpeedValEl.textContent = `${hardwareSpeed.toFixed(2)}×`;
+    const session = deps.getSession();
+    const devJob = deps.getDeviceJobInfo?.();
+    if (
+      session &&
+      typeof session.client.sendJson === 'function' &&
+      (devJob?.jobState === 'running' || devJob?.jobState === 'paused')
+    ) {
+      if (deviceSpeedTimer) clearTimeout(deviceSpeedTimer);
+      deviceSpeedTimer = setTimeout(() => {
+        void session.client.sendJson({ cmd: 'job.speed', percent: pct }).catch(() => {});
+      }, 120);
+    }
   });
 
   function downloadDataUrl(url: string, filename: string): void {
@@ -1105,14 +1282,58 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
     a.remove();
   }
 
-  export3dBtn.addEventListener('click', () => {
-    if (!viewer) return;
-    downloadDataUrl(viewer.captureSnapshotDataUrl(), `eggbot-${previewStep}-3d.png`);
+  function resolveGcodeOptions(machine: MachineSettings) {
+    if (machine.gcode) {
+      return {
+        penMode: machine.gcode.penMode,
+        penUpServo: machine.gcode.penUpValue,
+        penDownServo: machine.gcode.penDownValue,
+        customPenUpCmd: machine.gcode.customPenUpCmd,
+        customPenDownCmd: machine.gcode.customPenDownCmd,
+        feedRateDegPerMin: Math.round(machine.gcode.feedRateDegPerMin * hardwareSpeed),
+      };
+    }
+    const servoPos = effectiveServoPositions(machine.servo);
+    return {
+      penMode: 'servo-s' as const,
+      penUpServo: ebbServoToGrblS(servoPos.up),
+      penDownServo: ebbServoToGrblS(servoPos.down),
+      customPenUpCmd: undefined,
+      customPenDownCmd: undefined,
+      feedRateDegPerMin: Math.round(1800 * hardwareSpeed),
+    };
+  }
+
+  exportGcodeBtn.addEventListener('click', () => {
+    if (!processedJob) return;
+    const gcode = jobToGcode(processedJob, resolveGcodeOptions(deps.getSettings()));
+    const blob = new Blob([gcode], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    downloadDataUrl(url, buildExportFilename(artworkSourceLabel, 'gcode'));
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
 
-  exportFlatBtn.addEventListener('click', () => {
-    if (!viewer) return;
-    downloadDataUrl(viewer.captureTextureDataUrl(), `eggbot-${previewStep}-flat.png`);
+  exportEbbBtn.addEventListener('click', () => {
+    if (!processedJob) return;
+    const m = deps.getSettings();
+    const servoPos = effectiveServoPositions(m.servo);
+    const session = deps.getSession();
+    const isEggduino =
+      session?.result.profileId === 'eggduino-legacy' ||
+      (!session && (m.machineProfile ?? 'auto') === 'eggduino-uno');
+    const ebb = jobToEbb(processedJob, {
+      upPos: servoPos.up,
+      downPos: servoPos.down,
+      invertedPen: isEggduino,
+      raiseDelayMs: m.servo.raiseDelayMs,
+      raiseRate: m.servo.raiseRate ?? 0,
+      lowerRate: m.servo.lowerRate ?? 0,
+      speedMultiplier: hardwareSpeed,
+    });
+    const blob = new Blob([ebb], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    downloadDataUrl(url, buildExportFilename(artworkSourceLabel, 'ebb'));
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
 
   // ── Hardware Streaming (Plot / Pause / Abort) ────────────────────────────
@@ -1128,19 +1349,112 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
     plotRunning = true;
     plotPaused = false;
     plotAborted = false;
+    simParkedHome = false;
+    streamProgressPct = 0;
+    hwStatusOverride = null;
     abortStopPromise = null;
+    stopSimulation();
+    if (previewStep !== 'simulator') {
+      selectStep('simulator');
+    }
+    simulator?.reset();
+    void renderCurrentPreview();
     refreshConnectionState();
     deps.onHardwareStateChanged?.();
 
     const machine = deps.getSettings();
+    const grbl = session.grblClient;
+    if (grbl) {
+      try {
+        const gOpts = resolveGcodeOptions(machine);
+        const lines = jobToGcode(processedJob, {
+          ...gOpts,
+          includeComments: true,
+        }).split('\n');
+        let lastRender = 0;
+        for (let i = 0; i < lines.length; i++) {
+          if (plotAborted) break;
+          while (plotPaused && !plotAborted) {
+            await workerSleep(50);
+          }
+          if (plotAborted) break;
+          const line = lines[i]!.trim();
+          if (!line || line.startsWith(';')) continue;
+          if (line.startsWith('(Swap pen:')) {
+            hwStatusOverride = `${line.slice(1, -1)} — click Resume`;
+            refreshConnectionState();
+            continue;
+          }
+          if (line === 'M0') {
+            plotPaused = true;
+            refreshConnectionState();
+            while (plotPaused && !plotAborted) {
+              await workerSleep(50);
+            }
+            continue;
+          }
+          await grbl.send(line);
+          const frac = Math.min(1, (i + 1) / Math.max(1, lines.length));
+          streamProgressPct = Math.round(frac * 100);
+          deviceStorageBadge.style.display = '';
+          deviceStorageBadge.textContent = `${plotPaused ? 'Paused' : 'Streaming'}: ${streamProgressPct}%`;
+          if (simulator) {
+            simulator.seek(frac);
+            if (!document.hidden && performance.now() - lastRender >= 60) {
+              lastRender = performance.now();
+              void renderCurrentPreview();
+            }
+          }
+        }
+        if (plotAborted) {
+          await grbl.abort().catch(() => {});
+          await workerSleep(200);
+          const upLine =
+            gOpts.penMode === 'custom'
+              ? gOpts.customPenUpCmd?.trim() || 'M5'
+              : gOpts.penMode === 'z-axis'
+                ? `G0 Z${gOpts.penUpServo}`
+                : gOpts.penMode === 'spindle-on-off'
+                  ? 'M5'
+                  : `M3 S${gOpts.penUpServo}`;
+          await grbl.send(upLine).catch(() => {});
+          await grbl.send('G0 X0.000 Y0.000').catch(() => {});
+        }
+        if (simulator) {
+          if (!plotAborted) simulator.seek(1);
+          const v = await ensureViewer();
+          const s = simulator.getState();
+          v?.renderSimulation(s.drawnSegments, 0, 0, false, s.activePen?.color, s.activePen?.tipWidthMm);
+          simProgressEl.textContent = `${!plotAborted ? 100 : Math.round(s.progress * 100)}%`;
+        }
+        hwStatusOverride = plotAborted ? 'Aborted' : 'Plot complete';
+      } catch (err) {
+        hwStatusOverride = `Error: ${err instanceof Error ? err.message : String(err)}`;
+      } finally {
+        plotRunning = false;
+        plotPaused = false;
+        streamProgressPct = null;
+        abortStopPromise = null;
+        refreshConnectionState();
+        deps.onHardwareStateChanged?.();
+      }
+      return;
+    }
+
     const profile = PROFILES[session.result.profileId];
     const hasQm = profile.features.qm;
     const penDownVal = profile.pen.polarity === 'inverted' ? 1 : 0;
     const penUpVal = profile.pen.polarity === 'inverted' ? 0 : 1;
+    const servoPos = effectiveServoPositions(machine.servo);
+    const downReg = profile.pen.polarity === 'inverted' ? 4 : 5;
+    let activeDownPos = servoPos.down;
     let lastPenId: string | null = null;
     let sentM1 = 0;
     let sentM2 = 0;
     let unpacedCount = 0;
+    let elapsedSimMs = 0;
+    let lastSimRenderMs = 0;
+    const totalSimMs = Math.max(1, processedJob.stats.estimatedDurationMs);
 
     async function queryQm(): Promise<{ busy: boolean; fifoNonEmpty: boolean }> {
       const res = await session!.client.send('QM');
@@ -1157,7 +1471,7 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
       while (!plotAborted) {
         const qm = await queryQm();
         if (!qm.fifoNonEmpty) return;
-        await new Promise((r) => setTimeout(r, 30));
+        await workerSleep(30);
       }
     }
 
@@ -1166,14 +1480,35 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
       while (ignoreAbort || !plotAborted) {
         const qm = await queryQm();
         if (!qm.busy) return;
-        await new Promise((r) => setTimeout(r, 30));
+        await workerSleep(30);
       }
     }
 
+    const onVisibilityChange = () => {
+      if (!document.hidden && plotRunning) {
+        void renderCurrentPreview();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     try {
       const servoPos = effectiveServoPositions(machine.servo);
-      await session.client.configurePen(servoPos.up, servoPos.down);
+      const hasRates =
+        (machine.servo.raiseRate ?? 0) > 0 ||
+        (machine.servo.lowerRate ?? 0) > 0 ||
+        profile.id === 'eieiai';
+      if (hasRates) {
+        await session.client.configurePen(
+          servoPos.up,
+          servoPos.down,
+          machine.servo.raiseRate ?? 0,
+          machine.servo.lowerRate ?? 0,
+        );
+      } else {
+        await session.client.configurePen(servoPos.up, servoPos.down);
+      }
       await session.client.send('EM,1,1');
+      deps.onMotorsEnabledChanged?.(true);
       // Ensure pen starts UP at the configured endpoint (even if left down in Settings).
       await session.client.send(`SP,${penUpVal},${machine.servo.raiseDelayMs}`);
       await waitForIdle();
@@ -1202,7 +1537,7 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
       for (const cmd of processedJob.commands) {
         if (plotAborted) break;
         while (plotPaused && !plotAborted) {
-          await new Promise((r) => setTimeout(r, 50));
+          await workerSleep(50);
         }
         if (plotAborted) break;
 
@@ -1218,7 +1553,7 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
             await session.client.send(`SP,${penUpVal},${machine.servo.raiseDelayMs}`);
             await waitForIdle();
             plotPaused = true;
-            svgInfo.textContent = `Swap pen to "${cmd.pen.name}" and click Resume.`;
+            hwStatusOverride = `Swap pen to "${cmd.pen.name}" — click Resume`;
             refreshConnectionState();
             while (plotPaused && !plotAborted) {
               await new Promise((r) => setTimeout(r, 50));
@@ -1226,15 +1561,42 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
             if (plotAborted) break;
           }
           lastPenId = cmd.pen.id;
+          if (cmd.down) {
+            const nextDownPos = Math.max(
+              1000,
+              Math.min(35000, Math.round(servoPos.down + (cmd.pen.servoDownOffset ?? 0))),
+            );
+            if (nextDownPos !== activeDownPos) {
+              await session.client.send(`SC,${downReg},${nextDownPos}`);
+              activeDownPos = nextDownPos;
+              unpacedCount++;
+            }
+          }
           const ebbState = cmd.down ? penDownVal : penUpVal;
           await session.client.send(`SP,${ebbState},${cmd.delayMs}`);
           unpacedCount++;
+          elapsedSimMs += cmd.delayMs;
         } else {
           const scaledDur = scaleMoveDurationMs(cmd.durationMs, hardwareSpeed);
           await session.client.send(`SM,${scaledDur},${cmd.m1},${cmd.m2}`);
           sentM1 += cmd.m1;
           sentM2 += cmd.m2;
           unpacedCount++;
+          elapsedSimMs += cmd.durationMs;
+        }
+        const frac = Math.min(1, elapsedSimMs / totalSimMs);
+        streamProgressPct = Math.round(frac * 100);
+        deviceStorageBadge.style.display = '';
+        deviceStorageBadge.textContent = `${plotPaused ? 'Paused' : 'Streaming'}: ${streamProgressPct}%`;
+        if (simulator) {
+          simulator.seek(frac);
+          if (!document.hidden) {
+            const now = performance.now();
+            if (now - lastSimRenderMs >= 60) {
+              lastSimRenderMs = now;
+              void renderCurrentPreview();
+            }
+          }
         }
       }
       if (plotAborted && abortStopPromise) {
@@ -1276,14 +1638,30 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
         await session.client.send(`SM,${returnDur},${-curM1},${-curM2}`);
         await waitForIdle(true);
       }
-      svgInfo.textContent = plotAborted
-        ? 'Plot aborted — pen raised and returned to home (0,0).'
-        : `Finished plotting ${artworkSourceLabel} — returned to home (0,0).`;
+      if (simulator) {
+        if (!plotAborted) {
+          simulator.seek(1);
+        }
+        const v = await ensureViewer();
+        const s = simulator.getState();
+        v?.renderSimulation(
+          s.drawnSegments,
+          0,
+          0,
+          false,
+          s.activePen?.color,
+          s.activePen?.tipWidthMm,
+        );
+        simProgressEl.textContent = `${!plotAborted ? 100 : Math.round(s.progress * 100)}%`;
+      }
+      hwStatusOverride = plotAborted ? 'Aborted' : 'Plot complete';
     } catch (err) {
-      svgInfo.textContent = `Plot error: ${err instanceof Error ? err.message : String(err)}`;
+      hwStatusOverride = `Error: ${err instanceof Error ? err.message : String(err)}`;
     } finally {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       plotRunning = false;
       plotPaused = false;
+      streamProgressPct = null;
       abortStopPromise = null;
       refreshConnectionState();
       deps.onHardwareStateChanged?.();
@@ -1292,11 +1670,77 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
 
   plotStartBtn.addEventListener('click', () => void runHardwarePlot());
 
+  plotUploadRunBtn.addEventListener('click', async () => {
+    const session = deps.getSession();
+    if (!session || !processedJob || typeof session.client.sendJson !== 'function') return;
+    const m = deps.getSettings();
+    const servoPos = effectiveServoPositions(m.servo);
+    // Export at base 1.00x so live `job.speed` slider scaling works cleanly on device.
+    const ebb = jobToEbb(processedJob, {
+      upPos: servoPos.up,
+      downPos: servoPos.down,
+      invertedPen: false,
+      raiseDelayMs: m.servo.raiseDelayMs,
+      raiseRate: m.servo.raiseRate ?? 0,
+      lowerRate: m.servo.lowerRate ?? 0,
+      speedMultiplier: 1,
+    });
+    plotUploadRunBtn.disabled = true;
+    plotStartBtn.disabled = true;
+    simParkedHome = false;
+    stopSimulation();
+    if (previewStep !== 'simulator') {
+      selectStep('simulator');
+    }
+    simulator?.reset();
+    void renderCurrentPreview();
+    try {
+      hwStatusOverride = `Uploading ${formatStorageBytes(ebb.length)}…`;
+      refreshConnectionState();
+      await uploadEbbJobToDevice(session.client, 'egg.ebb', ebb, (p) => {
+        const pct = p.totalBytes > 0 ? Math.round((p.bytesSent / p.totalBytes) * 100) : 100;
+        hwStatusOverride = `Uploading… ${pct}%`;
+        deviceStorageBadge.style.display = '';
+        deviceStorageBadge.textContent = hwStatusOverride;
+      });
+      const speedPct = Math.max(10, Math.min(500, Math.round(hardwareSpeed * 100)));
+      if (speedPct !== 100) {
+        await session.client.sendJson({ cmd: 'job.speed', percent: speedPct });
+      }
+      const startRes = await session.client.sendJson({ cmd: 'job.start' });
+      if (!startRes.ok) {
+        throw new Error(startRes.error);
+      }
+      hwStatusOverride = null;
+      deps.onHardwareStateChanged?.();
+    } catch (err) {
+      hwStatusOverride = `Upload failed: ${err instanceof Error ? err.message : String(err)}`;
+    } finally {
+      refreshConnectionState();
+    }
+  });
+
   plotPauseBtn.addEventListener('click', () => {
+    const session = deps.getSession();
+    const devJob = deps.getDeviceJobInfo?.();
+    if (
+      !plotRunning &&
+      session &&
+      typeof session.client.sendJson === 'function' &&
+      (devJob?.jobState === 'running' || devJob?.jobState === 'paused')
+    ) {
+      const cmd = devJob.jobState === 'running' ? 'job.pause' : 'job.resume';
+      void session.client.sendJson({ cmd }).then(() => deps.onHardwareStateChanged?.());
+      return;
+    }
     if (!plotRunning) return;
     plotPaused = !plotPaused;
     plotPauseBtn.textContent = plotPaused ? 'Resume' : 'Pause';
-    const session = deps.getSession();
+    if (session?.grblClient) {
+      if (plotPaused) void session.grblClient.pause();
+      else void session.grblClient.resume();
+      return;
+    }
     if (plotPaused && session) {
       const upVal = PROFILES[session.result.profileId].pen.polarity === 'inverted' ? 0 : 1;
       void session.client.send(`SP,${upVal},${deps.getSettings().servo.raiseDelayMs}`);
@@ -1304,10 +1748,53 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
   });
 
   plotAbortBtn.addEventListener('click', () => {
+    const session = deps.getSession();
+    const devJob = deps.getDeviceJobInfo?.();
+    if (
+      !plotRunning &&
+      session &&
+      typeof session.client.sendJson === 'function' &&
+      (devJob?.jobState === 'running' || devJob?.jobState === 'paused')
+    ) {
+      void (async () => {
+        try {
+          hwStatusOverride = 'Aborting…';
+          simParkedHome = true;
+          refreshConnectionState();
+          void renderCurrentPreview();
+          await session.client.sendJson({ cmd: 'job.abort' });
+          await session.client.sendJson({ cmd: 'es.clear' }).catch(() => {});
+          const qs = await session.client.send('QS').catch(() => null);
+          const parts = (qs?.lines[0] ?? '').split(',');
+          if (parts.length === 2) {
+            const p1 = Number.parseInt(parts[0] ?? '0', 10);
+            const p2 = Number.parseInt(parts[1] ?? '0', 10);
+            if (Number.isFinite(p1) && Number.isFinite(p2) && (p1 !== 0 || p2 !== 0)) {
+              const maxSteps = Math.max(Math.abs(p1), Math.abs(p2));
+              const returnDur = Math.max(150, Math.min(30000, Math.round(maxSteps * 1.5)));
+              await session.client.send(`SM,${returnDur},${-p1},${-p2}`).catch(() => {});
+            }
+          }
+          hwStatusOverride = 'Aborted';
+        } catch {
+          hwStatusOverride = 'Aborted';
+        } finally {
+          deps.onHardwareStateChanged?.();
+          refreshConnectionState();
+        }
+      })();
+      return;
+    }
     if (!plotRunning) return;
     plotAborted = true;
     plotPaused = false;
-    const session = deps.getSession();
+    simParkedHome = true;
+    void renderCurrentPreview();
+    if (session?.grblClient) {
+      abortStopPromise = session.grblClient.abort().catch(() => {});
+      refreshConnectionState();
+      return;
+    }
     if (session) {
       const profile = PROFILES[session.result.profileId];
       if (profile.features.es) {
@@ -1323,23 +1810,76 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
   motorsDisableBtn.addEventListener('click', async () => {
     const session = deps.getSession();
     if (!session) return;
+    const currentlyEnabled = deps.getMotorsEnabled?.() ?? false;
+    const nextEnabled = !currentlyEnabled;
     try {
-      await session.client.send('EM,0,0');
-      svgInfo.textContent = 'Motors disabled (free to turn by hand).';
+      await session.client.send(nextEnabled ? 'EM,1,1' : 'EM,0,0');
+      deps.onMotorsEnabledChanged?.(nextEnabled);
+      refreshConnectionState();
+      svgInfo.textContent = nextEnabled
+        ? 'Motors enabled.'
+        : 'Motors disabled (free to turn by hand).';
       deps.onHardwareStateChanged?.();
     } catch (err) {
-      svgInfo.textContent = `Failed to disable motors: ${err instanceof Error ? err.message : String(err)}`;
+      svgInfo.textContent = `Failed to ${nextEnabled ? 'enable' : 'disable'} motors: ${err instanceof Error ? err.message : String(err)}`;
     }
   });
 
   function refreshConnectionState(): void {
-    const connected = deps.getSession() !== null;
+    const curSession = deps.getSession();
+    if (curSession !== lastSeenSession) {
+      lastSeenSession = curSession;
+      if (!plotRunning) {
+        hwStatusOverride = null;
+      }
+    }
+    const connected = curSession !== null;
     const hasJob = processedJob !== null && processedJob.commands.length > 0;
-    plotStartBtn.disabled = !connected || !hasJob || plotRunning;
-    plotPauseBtn.disabled = !plotRunning;
-    plotPauseBtn.textContent = plotPaused ? 'Resume' : 'Pause';
-    plotAbortBtn.disabled = !plotRunning;
-    motorsDisableBtn.disabled = !connected;
+    const motorsEnabled = connected && (deps.getMotorsEnabled?.() ?? false);
+    const devJob = deps.getDeviceJobInfo?.();
+    const devActive = devJob?.jobState === 'running' || devJob?.jobState === 'paused';
+    const anyActive = plotRunning || devActive;
+
+    plotStartBtn.disabled = !connected || !hasJob || anyActive;
+    if (connected && devJob?.supported) {
+      plotUploadRunBtn.style.display = 'inline-flex';
+      plotUploadRunBtn.disabled = !hasJob || anyActive;
+    } else {
+      plotUploadRunBtn.style.display = 'none';
+    }
+
+    if (!connected) {
+      deviceStorageBadge.style.display = 'none';
+    } else if (hwStatusOverride) {
+      deviceStorageBadge.style.display = '';
+      deviceStorageBadge.textContent = hwStatusOverride;
+    } else if (plotRunning) {
+      deviceStorageBadge.style.display = '';
+      deviceStorageBadge.textContent = `${plotPaused ? 'Paused' : 'Streaming'}: ${streamProgressPct ?? 0}%`;
+    } else if (devJob?.supported) {
+      deviceStorageBadge.style.display = '';
+      if (devActive && devJob.jobBytesTotal && devJob.jobBytesTotal > 0) {
+        const frac = Math.min(1, (devJob.jobBytesDone ?? 0) / devJob.jobBytesTotal);
+        const pct = Math.round(frac * 100);
+        deviceStorageBadge.textContent = `Device ${devJob.jobState}: ${pct}%`;
+        if (simulator && previewStep === 'simulator') {
+          simulator.seek(frac);
+          void renderCurrentPreview();
+        }
+      } else {
+        deviceStorageBadge.textContent = `Flash: ${formatStorageBytes(devJob.storageFreeBytes)} free`;
+      }
+    } else {
+      deviceStorageBadge.style.display = 'none';
+    }
+
+    plotPauseBtn.disabled = !anyActive;
+    plotPauseBtn.textContent = (plotRunning ? plotPaused : devJob?.jobState === 'paused')
+      ? 'Resume'
+      : 'Pause';
+    plotAbortBtn.disabled = !anyActive;
+    motorsDisableBtn.disabled = !connected || devActive;
+    motorsDisableBtn.textContent = motorsEnabled ? 'Disable Motors' : 'Enable Motors';
   }
 
   root.append(sidebar, viewport, modal);

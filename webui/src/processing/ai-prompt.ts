@@ -6,11 +6,7 @@
 import { computeSafeLatitudeBounds } from '../geometry/arm-kinematics.js';
 import type { ObjectDimensions } from '../geometry/egg-surface.js';
 import type { PenProfile } from '../pens/pens.js';
-import {
-  microstepsPerRev,
-  resolveAxisMapping,
-  type MachineSettings,
-} from '../profiles/machine-settings.js';
+import type { MachineSettings } from '../profiles/machine-settings.js';
 import type { FillMode } from './pipeline.js';
 
 export interface AiPromptInput {
@@ -30,47 +26,59 @@ export function buildAiSvgPrompt(input: AiPromptInput): string {
   const circMm = Math.PI * dims.equatorDiameterMm;
   const arcMm = (dims.heightMm / 2) * (((maxLat - minLat) * Math.PI) / 180);
 
+  const heightVal = Math.max(10, arcMm);
   const wMm = circMm.toFixed(1);
-  const hMm = Math.max(10, arcMm).toFixed(1);
-  const mapping = resolveAxisMapping(machine);
+  const hMm = heightVal.toFixed(1);
+  const aspectRatio = (circMm / heightVal).toFixed(2);
+  const marginYMin = (heightVal * 0.1).toFixed(1);
+  const marginYMax = (heightVal * 0.9).toFixed(1);
   const activePen = pens.find((p) => p.id === activePenId) ?? pens[0];
+  const minTipWidth = singlePenMode
+    ? activePen.tipWidthMm
+    : Math.min(...pens.map((p) => p.tipWidthMm));
 
-  const penLines = singlePenMode
-    ? `- Single pen mode: "${activePen.name}" (${activePen.color}), tip width ${activePen.tipWidthMm} mm.`
-    : pens
-        .map(
-          (p) =>
-            `- ${p.name}: color ${p.color}, tip width ${p.tipWidthMm} mm`,
-        )
-        .join('\n');
+  const fillGuidance =
+    fillMode === 'none'
+      ? 'Use `fill="none"` on all shapes (plot outlines only).'
+      : 'Prefer `fill="none"` line art; any closed `fill="..."` shapes will be automatically hatched by the plotter.';
 
-  const mountNote = dims.flip180
-    ? 'Flipped 180° (pointed end clamped in left motor chuck)'
-    : 'Standard (rounded end in left motor chuck, pointed end on right)';
+  const colorSection = singlePenMode
+    ? [
+        `- Single-color line art: use ONLY \`${activePen.color}\` for all strokes.`,
+        `- Set \`stroke-width="${activePen.tipWidthMm}"\` (${activePen.tipWidthMm} mm pen tip).`,
+        `- ${fillGuidance}`,
+      ].join('\n')
+    : [
+        `- Multi-color line art: use ONLY these exact hex colors (each color is plotted with a separate physical pen):`,
+        ...pens.map(
+          (p) => `  - \`${p.color}\` (${p.name}, \`stroke-width="${p.tipWidthMm}"\`)`,
+        ),
+        `- Group elements by color using \`<g id="...">\` if possible.`,
+        `- ${fillGuidance}`,
+      ].join('\n');
+
+  const objectLabel = dims.preset === 'sphere' ? 'sphere / ball' : 'egg';
 
   return [
-    `Create a clean, plot-ready SVG file for an EggBot / EggDuino pen plotter.`,
+    `Create a clean, plot-ready vector SVG for a pen plotter that wraps horizontally around an ${objectLabel}.`,
     ``,
-    `## Target Object & Canvas Dimensions`,
-    `- Object type: ${dims.preset} (height ${dims.heightMm} mm, equator diameter ${dims.equatorDiameterMm} mm, asymmetry ${dims.asymmetry})`,
-    `- Mounting orientation: ${mountNote}`,
-    `- Safe drawable latitude range: ${minLat.toFixed(1)}° to ${maxLat.toFixed(1)}° (avoids ${machine.geometry.chuckDiameterMm} mm chuck & ${machine.geometry.tailstockDiameterMm} mm tailstock cups)`,
-    `- Exact SVG canvas: width="${wMm}mm" height="${hMm}mm" viewBox="0 0 ${wMm} ${hMm}"`,
-    `  (X = 0..${wMm} wraps 360° around the egg; Y = 0..${hMm} spans the safe latitude band)`,
+    `## Canvas & Aspect Ratio`,
+    `- Exact SVG root attributes: \`xmlns="http://www.w3.org/2000/svg" width="${wMm}mm" height="${hMm}mm" viewBox="0 0 ${wMm} ${hMm}"\``,
+    `- Aspect ratio: wide horizontal banner (${aspectRatio} : 1).`,
+    `- Wrapping behavior:`,
+    `  - The left edge (\`x = 0\`) meets the right edge (\`x = ${wMm}\`) seamlessly around the equator. Align horizontal bands, waves, or borders at both edges so the pattern loops without a seam.`,
+    `  - Keep key motifs inside the middle 80% vertically (\`y = ${marginYMin}\` to \`${marginYMax}\`); shapes near the top or bottom edges compress horizontally when mapped onto the curved poles.`,
     ``,
-    `## Machine & Pen Constraints`,
-    `- Chassis: ${machine.geometry.preset} (arm length ${machine.geometry.armLengthMm} mm, pivot height ${machine.geometry.pivotHeightMm} mm)`,
-    `- Stepper resolution: Egg axis ${microstepsPerRev(mapping.eggMotor)} steps/rev, Pen arm ${microstepsPerRev(mapping.armMotor)} steps/rev`,
-    `- Solid fill mode in plotter: ${fillMode}`,
-    `- Available pens:`,
-    penLines,
+    `## Colors & Line Weight`,
+    colorSection,
+    `- Keep minimum spacing between parallel lines or small details >= \`${minTipWidth} mm\` so ink does not bleed together.`,
     ``,
-    `## Strict SVG Rules`,
-    `- Output ONLY valid standalone SVG XML (<svg xmlns="http://www.w3.org/2000/svg" ...>).`,
-    `- Use clean vector geometry (<path>, <circle>, <rect>, <polygon>, <polyline>, <line>).`,
-    `- NO raster <image>, NO CSS <style> classes, NO gradients, filters, shadows, masks, or clip-paths.`,
-    `- Keep minimum line spacing and detail >= ${activePen.tipWidthMm} mm so strokes do not bleed together.`,
-    `- Keep important motifs away from the top/bottom 10% margin and align wrap-around patterns at X = 0 and X = ${wMm} for a seamless 360° join.`,
+    `## SVG Technical Rules`,
+    `- Output ONLY valid standalone SVG XML (\`<svg ...>...</svg>\`).`,
+    `- Use simple vector primitives only: \`<path>\`, \`<circle>\`, \`<rect>\`, \`<ellipse>\`, \`<polygon>\`, \`<polyline>\`, \`<line>\`.`,
+    `- Convert any lettering to \`<path>\` outlines (do NOT use \`<text>\` elements).`,
+    `- NO raster \`<image>\`, NO CSS \`<style>\` classes, NO gradients, filters, shadows, masks, or clip-paths.`,
+    `- Put explicit \`stroke="..."\` and \`fill="..."\` attributes directly on elements or \`<g>\` groups.`,
     ``,
     `## Design Request (Edit below)`,
     `[Describe your desired pattern, motif, or text here — e.g., geometric Easter band with stars and waves]`,

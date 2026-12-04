@@ -13,7 +13,25 @@ enum class BoardId : uint8_t {
   UnoCncV3 = 0,
   MegaPi = 1,
   Esp32S3 = 2,
+  Esp32D1R32 = 3,
+  SkrPico = 4,
+  MksDlc32 = 5,
+  MksTinyBee = 6,
 };
+
+inline constexpr uint8_t kI2soPinBase = 128;
+inline constexpr uint8_t kI2soPinMax = 159;
+
+inline bool isI2soPin(uint8_t pin) { return pin >= kI2soPinBase && pin <= kI2soPinMax; }
+inline uint8_t i2soIndex(uint8_t pin) { return static_cast<uint8_t>(pin - kI2soPinBase); }
+inline uint8_t i2soPin(uint8_t idx) { return static_cast<uint8_t>(kI2soPinBase + idx); }
+inline bool hasI2so(BoardId board) {
+  return board == BoardId::MksDlc32 || board == BoardId::MksTinyBee;
+}
+inline bool supportsWifi(BoardId board) {
+  return board == BoardId::Esp32S3 || board == BoardId::Esp32D1R32 ||
+         board == BoardId::MksDlc32 || board == BoardId::MksTinyBee;
+}
 
 enum class ConfigSource : uint8_t {
   Stored = 0,
@@ -137,6 +155,35 @@ inline MachineConfig defaultConfig(BoardId board) {
     cfg.motor[0] = makeMotorConfig(200, 16, false, 12, 11, 35, 34, 33, 32, 31, 18);
     cfg.motor[1] = makeMotorConfig(200, 16, false, 8, 7, 36, 37, 40, 41, 38, 19);
     cfg.servo = makeServoConfig(60, 16000, 20000, 250, 250, false);
+  } else if (board == BoardId::Esp32D1R32) {
+    // Wemos D1 R32 (ESP32 in Uno R3 form factor) + CNC Shield v3:
+    // X = GPIO26/16, Y = GPIO25/17, EN = GPIO12, Z+/D12 Servo = GPIO19
+    cfg.motor[0] = makeMotorConfig(200, 16, false, 26, 16, 12);
+    cfg.motor[1] = makeMotorConfig(200, 16, false, 25, 17, 12);
+    cfg.servo = makeServoConfig(19, 16000, 20000, 250, 250, false);
+  } else if (board == BoardId::Esp32S3) {
+    // ESP32-S3 DevKitC: GPIO 4/5 (M1), GPIO 7/15 (M2), EN = GPIO 6, Servo = GPIO 16
+    cfg.motor[0] = makeMotorConfig(200, 16, false, 4, 5, 6);
+    cfg.motor[1] = makeMotorConfig(200, 16, false, 7, 15, 6);
+    cfg.servo = makeServoConfig(16, 16000, 20000, 250, 250, false);
+  } else if (board == BoardId::SkrPico) {
+    // BTT SKR Pico v1.0 (RP2040 + TMC2209 UART on GPIO8/9):
+    // X = GPIO11/10/12, Y = GPIO6/5/7, SERVOS = GPIO29
+    cfg.motor[0] = makeMotorConfig(200, 16, false, 11, 10, 12);
+    cfg.motor[1] = makeMotorConfig(200, 16, false, 6, 5, 7);
+    cfg.servo = makeServoConfig(29, 16000, 20000, 250, 250, false);
+  } else if (board == BoardId::MksDlc32) {
+    // MKS DLC32 v2.0/v2.1 (ESP32 + 74HC595 I2SO on BCK=16, WS=17, DATA=21):
+    // X = I2SO.1/I2SO.2/I2SO.0, Y = I2SO.5/I2SO.6/I2SO.0, TTL/Servo = GPIO32
+    cfg.motor[0] = makeMotorConfig(200, 16, false, i2soPin(1), i2soPin(2), i2soPin(0));
+    cfg.motor[1] = makeMotorConfig(200, 16, false, i2soPin(5), i2soPin(6), i2soPin(0));
+    cfg.servo = makeServoConfig(32, 16000, 20000, 250, 250, false);
+  } else if (board == BoardId::MksTinyBee) {
+    // MKS TinyBee v1.0 (ESP32 + 3x 74HC595 I2SO on BCK=25, WS=26, DATA=27):
+    // X = I2SO.1/I2SO.2/I2SO.0, Y = I2SO.4/I2SO.5/I2SO.3, 3D Touch/Servo = GPIO2
+    cfg.motor[0] = makeMotorConfig(200, 16, false, i2soPin(1), i2soPin(2), i2soPin(0));
+    cfg.motor[1] = makeMotorConfig(200, 16, false, i2soPin(4), i2soPin(5), i2soPin(3));
+    cfg.servo = makeServoConfig(2, 16000, 20000, 250, 250, false);
   } else {
     // Uno + CNC Shield v3 (default)
     cfg.motor[0] = makeMotorConfig(200, 16, false, 2, 5, 8);
@@ -163,6 +210,25 @@ inline bool isReservedPin(uint8_t pin, BoardId board) {
   }
   if (board == BoardId::MegaPi) {
     return pin <= 1 || pin > 69;  // D0/D1 UART0 reserved; Mega2560 has D0..D69
+  }
+  if (board == BoardId::Esp32D1R32) {
+    return pin == 1 || pin == 3 || (pin >= 6 && pin <= 11) || pin > 39;
+  }
+  if (board == BoardId::Esp32S3) {
+    return (pin >= 26 && pin <= 32) || pin > 48;
+  }
+  if (board == BoardId::SkrPico) {
+    return pin == 8 || pin == 9 || pin > 29;  // GPIO8/9 reserved for TMC2209 UART bus
+  }
+  if (board == BoardId::MksDlc32) {
+    if (isI2soPin(pin)) return false;
+    return pin == 1 || pin == 3 || (pin >= 6 && pin <= 11) ||
+           pin == 16 || pin == 17 || pin == 21 || pin > 39;
+  }
+  if (board == BoardId::MksTinyBee) {
+    if (isI2soPin(pin)) return false;
+    return pin == 1 || pin == 3 || (pin >= 6 && pin <= 11) ||
+           pin == 25 || pin == 26 || pin == 27 || pin > 39;
   }
   return false;
 }

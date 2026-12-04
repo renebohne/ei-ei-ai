@@ -290,6 +290,10 @@ export function createEggViewer3D(container: HTMLElement): EggViewer3D {
     tailCup.position.set(halfH + 2, 0, 0);
     tailScrew.position.set(halfH + 14, 0, 0);
     basePlate.scale.x = Math.max(1, (currentDims.heightMm + 48) / 110);
+    const armScale = Math.max(0.5, currentGeo.armLengthMm / 72.5);
+    const pivotScale = Math.max(0.5, currentGeo.pivotHeightMm / 80);
+    motorBracketPivot.position.set(0, -14 * pivotScale, -22 * armScale);
+    topArmHinge.scale.set(1, 1, armScale);
   }
   updateRigPositions();
 
@@ -317,18 +321,16 @@ export function createEggViewer3D(container: HTMLElement): EggViewer3D {
     penTipWidthMm: number;
   } | null = null;
 
-  // Fixed left-side chuck face in frame X (left motor + leftside_motor_contact + leftside_egg_contact)
-  const FIXED_LEFT_CUP_X = -36;
-
+  // Center the egg at X = 0 directly under the pen-arm motor pivot so lat = 0° (home) is 90° vertical.
   function getEggCenterX(): number {
-    return FIXED_LEFT_CUP_X + currentDims.heightMm / 2;
+    return 0;
   }
 
   function ensureStlRigLoaded(): void {
     if (stlLoaded || stlLoading || currentGeo.preset !== 'herbert-b1') return;
     stlLoading = true;
     const loader = new STLLoader();
-    const baseUrl = '/models/herbert_b1';
+    const baseUrl = './models/herbert_b1';
     const plaBlue = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.45 });
     const plaLightBlue = new THREE.MeshStandardMaterial({ color: 0x60a5fa, roughness: 0.45 });
     const plaGrey = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 });
@@ -360,11 +362,12 @@ export function createEggViewer3D(container: HTMLElement): EggViewer3D {
         leftMotorMesh.position.set(-72, 0, 0);
         stlGroup.add(leftMotorMesh);
 
+        const eggLeftX = -currentDims.heightMm / 2;
         stlLeftEggMesh = new THREE.Mesh(leftEggGeo, plaGrey);
-        stlLeftEggMesh.position.set(FIXED_LEFT_CUP_X - 40, 0, 0);
+        stlLeftEggMesh.position.set(eggLeftX - 40, 0, 0);
         stlGroup.add(stlLeftEggMesh);
 
-        const eggRightX = FIXED_LEFT_CUP_X + currentDims.heightMm;
+        const eggRightX = currentDims.heightMm / 2;
 
         stlRightCup = new THREE.Mesh(rightGeo, plaGrey);
         stlRightCup.rotation.y = Math.PI; // Wide cup faces -X (toward the egg)
@@ -427,9 +430,10 @@ export function createEggViewer3D(container: HTMLElement): EggViewer3D {
         penGroup.add(stlPenNib);
 
         stlLoaded = true;
-        // Hide simplified fallback rig once real STLs are ready
-        rigGroup.visible = false;
-        stlGroup.visible = true;
+        // Show real STLs only when in simulator mode and herbert-b1 preset is active
+        const useStl = currentMode === 'simulator' && currentGeo.preset === 'herbert-b1';
+        rigGroup.visible = currentMode === 'simulator' && !useStl;
+        stlGroup.visible = useStl;
         if (lastSimState) {
           applyStlRigState(
             lastSimState.penLonDeg,
@@ -457,6 +461,7 @@ export function createEggViewer3D(container: HTMLElement): EggViewer3D {
   ): void {
     if (!stlLoaded || !stlMotorPivot || !stlTopHinge) return;
     const eggCenterX = getEggCenterX();
+    const eggLeftX = eggCenterX - currentDims.heightMm / 2;
     const eggRightX = eggCenterX + currentDims.heightMm / 2;
     const latRad = penLatDeg * DEG_TO_RAD;
     const surfaceX = eggCenterX + (currentDims.heightMm / 2) * Math.sin(latRad);
@@ -465,7 +470,10 @@ export function createEggViewer3D(container: HTMLElement): EggViewer3D {
     const activeWidth = contact.inContact ? contact.effectiveWidthMm : penTipWidthMm;
     const tipScale = Math.max(0.6, Math.min(2.6, activeWidth / 0.5));
 
-    if (stlLeftEggMesh) stlLeftEggMesh.rotation.x = penLonDeg * DEG_TO_RAD;
+    if (stlLeftEggMesh) {
+      stlLeftEggMesh.position.x = eggLeftX - 40;
+      stlLeftEggMesh.rotation.x = penLonDeg * DEG_TO_RAD;
+    }
     const stlSwingY = Math.asin(Math.max(-0.9, Math.min(0.9, surfaceX / 53)));
     stlMotorPivot.rotation.set(0, stlSwingY, 0);
     const hingeZ = 53 * Math.cos(stlSwingY);
@@ -605,6 +613,12 @@ export function createEggViewer3D(container: HTMLElement): EggViewer3D {
       eggMesh.geometry.dispose();
       eggMesh.geometry = buildEggGeometry(currentDims);
       updateRigPositions();
+      if (currentMode === 'simulator') {
+        ensureStlRigLoaded();
+        const useStl = stlLoaded && currentGeo.preset === 'herbert-b1';
+        rigGroup.visible = !useStl;
+        stlGroup.visible = useStl;
+      }
     },
 
     renderProjection(strokes: readonly ProjectedStroke[]): void {
@@ -649,8 +663,9 @@ export function createEggViewer3D(container: HTMLElement): EggViewer3D {
       }
       lastSimState = { penLonDeg, penLatDeg, penDown, penColor, penTipWidthMm };
       ensureStlRigLoaded();
-      rigGroup.visible = !stlLoaded;
-      stlGroup.visible = stlLoaded;
+      const useStl = stlLoaded && currentGeo.preset === 'herbert-b1';
+      rigGroup.visible = !useStl;
+      stlGroup.visible = useStl;
       const eggCenterX = stlLoaded ? getEggCenterX() : 0;
       // Horizontal spindle in Step 2 Eggbot machine rig (egg clamped along X)
       spindleGroup.position.set(eggCenterX, 0, 0);

@@ -14,6 +14,7 @@ import {
 } from '../pens/pens.js';
 import {
   createDefaultMachineSettings,
+  createMotionSettingsPreset,
   type MachineSettings,
 } from './machine-settings.js';
 
@@ -67,6 +68,9 @@ export function parseConfigBundle(rawJson: string): EggBotConfigBundle {
     },
     servo: { ...defMachine.servo, ...(rawMachine.servo ?? {}) },
     geometry: { ...defMachine.geometry, ...(rawMachine.geometry ?? {}) },
+    ...(rawMachine.motion
+      ? { motion: { ...createMotionSettingsPreset('balanced'), ...rawMachine.motion } }
+      : {}),
   };
 
   const defPens = createDefaultPens();
@@ -74,6 +78,8 @@ export function parseConfigBundle(rawJson: string): EggBotConfigBundle {
     Array.isArray(obj.pens) && obj.pens.length > 0
       ? (obj.pens as PenProfile[]).map((p, idx) => ({
           ...(defPens[idx] ?? defPens[0]),
+          speedPct: p.speedPct ?? 100,
+          servoDownOffset: p.servoDownOffset ?? 0,
           ...p,
         }))
       : defPens;

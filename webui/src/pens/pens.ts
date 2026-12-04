@@ -12,6 +12,10 @@ export interface PenProfile {
   tipWidthMm: number;
   /** Target surface drawing speed in mm/s. */
   drawSpeedMmPerSec: number;
+  /** Per-pen draw speed multiplier in % (25..200, default 100). */
+  speedPct?: number;
+  /** Per-pen servo draw-depth offset in EBB units (-2000..+2000, default 0). */
+  servoDownOffset?: number;
   /** Extra dwell after pen-down in ms for ink flow. */
   penDownDwellMs: number;
   /** Default solid-fill algorithm suited to this nib. */
@@ -34,6 +38,8 @@ export function createDefaultPens(): PenProfile[] {
       color: '#111827',
       tipWidthMm: 0.4,
       drawSpeedMmPerSec: 25,
+      speedPct: 100,
+      servoDownOffset: 0,
       penDownDwellMs: 40,
       fillMode: 'cross-hatch',
       hatchAngleDeg: 45,
@@ -45,6 +51,8 @@ export function createDefaultPens(): PenProfile[] {
       color: '#ef4444',
       tipWidthMm: 0.5,
       drawSpeedMmPerSec: 22,
+      speedPct: 100,
+      servoDownOffset: 0,
       penDownDwellMs: 50,
       fillMode: 'hatch',
       hatchAngleDeg: 45,
@@ -56,6 +64,8 @@ export function createDefaultPens(): PenProfile[] {
       color: '#3b82f6',
       tipWidthMm: 0.8,
       drawSpeedMmPerSec: 18,
+      speedPct: 100,
+      servoDownOffset: 0,
       penDownDwellMs: 60,
       fillMode: 'concentric',
       hatchAngleDeg: 45,
@@ -67,6 +77,8 @@ export function createDefaultPens(): PenProfile[] {
       color: '#f59e0b',
       tipWidthMm: 1.0,
       drawSpeedMmPerSec: 15,
+      speedPct: 100,
+      servoDownOffset: 0,
       penDownDwellMs: 80,
       fillMode: 'concentric',
       hatchAngleDeg: 45,

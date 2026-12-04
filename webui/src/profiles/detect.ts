@@ -82,6 +82,8 @@ export interface DetectionResult {
   baud: number;
   /** `false`: detected from an identity line. `true`: assumed (fallback). */
   fallback: boolean;
+  /** `'grbl'` when Grbl / FluidNC / grblHAL G-code firmware was detected. */
+  transportKind?: 'ebb' | 'grbl';
 }
 
 /**
@@ -128,6 +130,7 @@ type Classification =
   | { kind: 'ebb'; version: string }
   | { kind: 'eggduino-legacy' }
   | { kind: 'eieiai' }
+  | { kind: 'grbl' }
   | { kind: 'unclassifiable' };
 
 function classifyIdentityLine(line: string): Classification {
@@ -142,6 +145,14 @@ function classifyIdentityLine(line: string): Classification {
   }
   if (line.includes('Eggduino-Firmware')) return { kind: 'eggduino-legacy' };
   if (line.includes('eieiai')) return { kind: 'eieiai' };
+  if (
+    line.startsWith('Grbl ') ||
+    line.includes('FluidNC') ||
+    line.includes('grblHAL') ||
+    line.startsWith('[VER:')
+  ) {
+    return { kind: 'grbl' };
+  }
   return { kind: 'unclassifiable' };
 }
 
@@ -188,6 +199,7 @@ class LineFeed {
   /** Drop everything buffered — bootloader chatter is noise, not identity. */
   drain(): void {
     this.lines.length = 0;
+    this.splitter.reset();
   }
 
   /**
@@ -293,43 +305,75 @@ export async function detectDevice(
   for (let probe = 0; probe < DETECTION_TIMING.maxProbes; probe++) {
     await transport.write(PROBE_BYTES);
 
-    const reply = await feed.next(DETECTION_TIMING.probeTimeoutMs);
-
-    if (reply.status === 'dead') {
-      // Device gone mid-probe: no re-probe into a disconnected port —
-      // the ended stream IS the answer (issue 017 pin #4).
-      return conservativeFallback(baud);
-    }
-
-    if (reply.status === 'line') {
+    let reply = await feed.next(DETECTION_TIMING.probeTimeoutMs);
+    for (let extra = 0; extra < 3 && reply.status === 'line'; extra++) {
       const classified = classifyIdentityLine(reply.line);
       switch (classified.kind) {
         case 'ebb': {
           const major = Number(classified.version.split('.')[0]);
           if (major === 2) {
-            // §1.4: the v1 command set is 2.x-era; 2.4.2 through 2.8.x
-            // share the format and the profile's pinned behaviors.
             return { profileId: 'ebb3', identityLine: reply.line, baud, fallback: false };
           }
-          // PP§6.3 step 6 / §7: a classified non-2.x EBB (3.x, 4.x, …) is
-          // refused — no silent fallback, no subset session.
           throw new UnsupportedEbbFirmwareError(classified.version);
         }
         case 'eggduino-legacy':
           return { profileId: 'eggduino-legacy', identityLine: reply.line, baud, fallback: false };
         case 'eieiai':
-          // D15: version grep ONLY — no JSON hello, no capability load.
           return { profileId: 'eieiai', identityLine: reply.line, baud, fallback: false };
+        case 'grbl':
+          return {
+            profileId: 'ebb3',
+            identityLine: reply.line,
+            baud,
+            fallback: false,
+            transportKind: 'grbl',
+          };
         case 'unclassifiable':
-          // Garbage / mis-cased token: never trusted, never fatal —
-          // fall through to the re-probe (or the fallback below).
+          // Wait briefly in case a stray boot-noise line preceded the real reply.
+          reply = await feed.next(150);
           break;
       }
     }
-    // A timed-out or unclassifiable probe: §2.5 says re-probe rather than
-    // fail fast — the loop's next iteration (if any) writes it.
+
+    if (reply.status === 'dead') {
+      return conservativeFallback(baud);
+    }
   }
 
   // Both probes spent without a usable answer: PP§6.3 step 5.
   return conservativeFallback(baud);
+}
+
+/**
+ * Probes an already-open (or newly opened) transport at 115200 baud with `$I\n`
+ * to detect Grbl / FluidNC / grblHAL controllers. Returns null if not Grbl.
+ */
+export async function detectGrblDevice(
+  transport: Transport,
+  baud = 115200,
+): Promise<DetectionResult | null> {
+  await transport.open({ baud });
+  const feed = new LineFeed(transport);
+  await sleep(600);
+  feed.drain();
+  if (feed.dead) return null;
+
+  await transport.write(new TextEncoder().encode('$I\n'));
+  const deadline = Date.now() + 800;
+  while (Date.now() < deadline) {
+    const rem = Math.max(50, deadline - Date.now());
+    const reply = await feed.next(rem);
+    if (reply.status !== 'line') break;
+    const classified = classifyIdentityLine(reply.line);
+    if (classified.kind === 'grbl') {
+      return {
+        profileId: 'ebb3',
+        identityLine: reply.line,
+        baud,
+        fallback: false,
+        transportKind: 'grbl',
+      };
+    }
+  }
+  return null;
 }

@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "@types/opentype.js": "^1.3.10",
     "@types/three": "^0.187.0",
     "happy-dom": "^21.0.4",
     "typescript": "^7.0.2",
@@ -20,6 +21,9 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "esptool-js": "^0.7.1",
+    "hersheytext": "^2.0.0",
+    "opentype.js": "^2.0.0",
     "three": "^0.187.0"
   }
 }

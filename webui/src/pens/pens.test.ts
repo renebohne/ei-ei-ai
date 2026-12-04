@@ -12,6 +12,8 @@ describe('pens & color mapping', () => {
     expect(pens.length).toBeGreaterThanOrEqual(3);
     expect(pens[0].tipWidthMm).toBeGreaterThan(0);
     expect(pens[0].drawSpeedMmPerSec).toBeGreaterThan(0);
+    expect(pens[0].speedPct).toBe(100);
+    expect(pens[0].servoDownOffset).toBe(0);
   });
 
   it('extracts unique normalized hex colors from strokes', () => {

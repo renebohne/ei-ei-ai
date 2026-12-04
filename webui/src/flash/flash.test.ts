@@ -4,6 +4,7 @@ import {
   flashStk500v2,
   type FlashTransport,
 } from './avr-programmer.js';
+import { FLASH_TARGETS, findFlashTarget } from './flash-targets.js';
 import { parseIntelHex, sliceIntoPages } from './intel-hex.js';
 
 function makeIntelHexRecord(type: number, addr: number, data: number[]): string {
@@ -176,5 +177,21 @@ describe('STK500v1 & STK500v2 flashers', () => {
     transport.close();
 
     expect(Array.from(flash.subarray(0, 4))).toEqual([0xca, 0xfe, 0xba, 0xbe]);
+  });
+
+  it('exposes all 7 firmware targets for the WebFlasher', () => {
+    expect(FLASH_TARGETS.map((t) => t.id)).toEqual([
+      'uno',
+      'megapi',
+      'esp32-d1-r32',
+      'mks-dlc32',
+      'mks-tinybee',
+      'esp32s3',
+      'skr-pico',
+    ]);
+    expect(findFlashTarget('mks-dlc32').protocol).toBe('esptool');
+    expect(findFlashTarget('mks-tinybee').protocol).toBe('esptool');
+    expect(findFlashTarget('esp32-d1-r32').protocol).toBe('esptool');
+    expect(findFlashTarget('skr-pico').protocol).toBe('uf2');
   });
 });

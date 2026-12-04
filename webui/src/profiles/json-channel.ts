@@ -5,6 +5,7 @@
 
 import {
   MICROSTEPPING_OPTIONS,
+  inferMotionPreset,
   type AxisId,
   type MachineSettings,
   type Microstepping,
@@ -32,6 +33,24 @@ export interface DeviceSafetyConfig {
   idleTimeoutMs: number;
 }
 
+export interface DeviceWifiConfig {
+  enabled?: boolean;
+  hostname: string;
+  apSsid: string;
+  apHasPassword: boolean;
+  ssid: string;
+  hasPassword: boolean;
+}
+
+export interface DeviceWifiPatch {
+  enabled?: boolean;
+  hostname?: string;
+  apSsid?: string;
+  apPassword?: string;
+  ssid?: string;
+  password?: string;
+}
+
 export interface DeviceMachineConfig {
   eggAxis: AxisId;
   motor1: MotorSettings;
@@ -39,6 +58,8 @@ export interface DeviceMachineConfig {
   servo: ServoSettings;
   motion: DeviceMotionConfig;
   safety: DeviceSafetyConfig;
+  wifi?: DeviceWifiConfig;
+  hasAccessPassword?: boolean;
 }
 
 export const DEFAULT_DEVICE_MOTION_CONFIG: DeviceMotionConfig = {
@@ -53,11 +74,28 @@ export const DEFAULT_DEVICE_SAFETY_CONFIG: DeviceSafetyConfig = {
 
 export type JsonChannelRequest =
   | { cmd: 'hello' }
+  | { cmd: 'auth'; password: string }
   | { cmd: 'status' }
   | { cmd: 'es.clear' }
   | { cmd: 'config.get' }
-  | { cmd: 'config.set'; config: Partial<DeviceMachineConfig>; persist?: boolean }
-  | { cmd: 'config.reset' };
+  | {
+      cmd: 'config.set';
+      config: Partial<Omit<DeviceMachineConfig, 'wifi' | 'hasAccessPassword'>> & {
+        wifi?: DeviceWifiPatch;
+        accessPassword?: string;
+      };
+      persist?: boolean;
+    }
+  | { cmd: 'config.reset' }
+  | { cmd: 'job.begin'; name: string; size: number }
+  | { cmd: 'job.chunk'; data: string }
+  | { cmd: 'job.end' }
+  | { cmd: 'job.start' }
+  | { cmd: 'job.pause' }
+  | { cmd: 'job.resume' }
+  | { cmd: 'job.abort' }
+  | { cmd: 'job.speed'; percent: number }
+  | { cmd: 'baud'; rate: 9600 | 115200 };
 
 export interface JsonErrorResponse {
   ok: false;
@@ -73,6 +111,8 @@ export interface JsonHelloResponse {
   firmware: string;
   board: string;
   mcu: string;
+  wifi?: boolean;
+  authRequired?: boolean;
   capabilities: string[];
 }
 
@@ -86,6 +126,15 @@ export interface JsonStatusResponse {
   queueCap: number;
   penDown: boolean;
   motorsEnabled: boolean;
+  wifiMode?: 'off' | 'ap' | 'sta_connecting' | 'sta';
+  ip?: string;
+  storageFreeBytes?: number;
+  storageTotalBytes?: number;
+  jobState?: 'idle' | 'running' | 'paused';
+  jobName?: string;
+  jobBytesDone?: number;
+  jobBytesTotal?: number;
+  speedPct?: number;
   lastError: string | null;
 }
 
@@ -114,14 +163,30 @@ export interface JsonEsClearResponse {
   state: MachineStateName;
 }
 
+export interface JsonSimpleOkResponse {
+  ok: true;
+  cmd: 'auth' | 'baud' | 'job.begin' | 'job.end' | 'job.start' | 'job.pause' | 'job.resume' | 'job.abort' | 'job.speed';
+  rate?: number;
+  size?: number;
+  percent?: number;
+}
+
+export interface JsonJobChunkResponse {
+  ok: true;
+  cmd: 'job.chunk';
+  bytesWritten: number;
+}
+
 export type JsonChannelResponse =
   | JsonErrorResponse
   | JsonHelloResponse
   | JsonStatusResponse
-  | JsonEsClearResponse
   | JsonConfigGetResponse
   | JsonConfigSetResponse
-  | JsonConfigResetResponse;
+  | JsonConfigResetResponse
+  | JsonEsClearResponse
+  | JsonSimpleOkResponse
+  | JsonJobChunkResponse;
 
 export function buildJsonCommand(req: JsonChannelRequest): string {
   return `${JSON.stringify(req)}\n`;
@@ -132,7 +197,13 @@ export function parseJsonResponse(rawLine: string): JsonChannelResponse {
   if (!trimmed.startsWith('{')) {
     throw new Error('Not a JSON channel response');
   }
-  const parsed = JSON.parse(trimmed) as Partial<JsonChannelResponse>;
+  let parsed: Partial<JsonChannelResponse>;
+  try {
+    parsed = JSON.parse(trimmed) as Partial<JsonChannelResponse>;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new Error(`${msg} [len=${trimmed.length}, tail=${trimmed.slice(-80)}]`);
+  }
   if (typeof parsed.ok !== 'boolean' || typeof parsed.cmd !== 'string') {
     throw new Error('Malformed JSON channel response: missing ok/cmd');
   }
@@ -169,6 +240,13 @@ export function machineSettingsToDeviceConfig(
     servo: { ...settings.servo },
     motion: {
       ...DEFAULT_DEVICE_MOTION_CONFIG,
+      ...(settings.motion
+        ? {
+            maxSpeedSps: settings.motion.maxSpeedSps,
+            maxAccelSps2: settings.motion.maxAccelSps2,
+            junctionDeviation: settings.motion.junctionDeviation,
+          }
+        : {}),
       ...(extras?.motion ?? {}),
     },
     safety: {
@@ -201,5 +279,11 @@ export function deviceConfigToMachineSettings(
       ...dev.servo,
     },
     geometry: { ...base.geometry },
+    motion: {
+      preset: inferMotionPreset(dev.motion),
+      maxSpeedSps: dev.motion.maxSpeedSps,
+      maxAccelSps2: dev.motion.maxAccelSps2,
+      junctionDeviation: dev.motion.junctionDeviation,
+    },
   };
 }

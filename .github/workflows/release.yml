@@ -54,11 +54,16 @@ jobs:
           npm run typecheck
           npm run build
 
-      - name: Build firmware binaries (uno, megapi)
+      - name: Build all firmware binaries
         run: |
-          pio run -d firmware -e uno
-          pio run -d firmware -e megapi
-          # esp32s3 arrives in M6 (issues/open/039-esp32-backend.md)
+          pio run -d firmware \
+            -e uno \
+            -e megapi \
+            -e esp32_d1_r32 \
+            -e mks_dlc32 \
+            -e mks_tinybee \
+            -e esp32s3 \
+            -e skr_pico
 
       - name: Package firmware binaries & manifest.json
         run: |

@@ -141,13 +141,27 @@ export class SvgImportError extends Error {
  * inside a fallback HTML document), so the whole document is scanned.
  * Whitespace-only and empty input land on the same path.
  */
+function hasParserError(doc: Document): boolean {
+  const root = doc.documentElement;
+  if (!root) return false;
+  const stack: Element[] = [root];
+  while (stack.length > 0) {
+    const el = stack.pop()!;
+    if (elementTag(el) === 'parsererror') return true;
+    for (let i = 0; i < el.children.length; i += 1) {
+      stack.push(el.children[i]);
+    }
+  }
+  return false;
+}
+
 function parseXml(source: string): Document {
   const parser: typeof DOMParser | undefined = globalThis.DOMParser;
   if (parser === undefined) {
     throw new SvgImportError('xml-parse', 'SVG import: no XML DOMParser is available in this environment.');
   }
   const doc = new parser().parseFromString(source, 'image/svg+xml');
-  if (doc.getElementsByTagName('parsererror').length > 0) {
+  if (hasParserError(doc)) {
     throw new SvgImportError(
       'xml-parse',
       'SVG import: could not parse the file as XML — the document is not well-formed.',
@@ -475,11 +489,29 @@ interface WalkContext {
   toleranceMm: number;
 }
 
+function isFiniteMatrix(m: Matrix): boolean {
+  return (
+    Number.isFinite(m[0]) &&
+    Number.isFinite(m[1]) &&
+    Number.isFinite(m[2]) &&
+    Number.isFinite(m[3]) &&
+    Number.isFinite(m[4]) &&
+    Number.isFinite(m[5])
+  );
+}
+
 function importDrawable(el: Element, tag: string, matrix: Matrix, paint: PaintContext, ctx: WalkContext): void {
+  if (!isFiniteMatrix(matrix)) {
+    noteSkip(ctx, tag, 'invalid');
+    return;
+  }
   // Sample in user units: dividing the mm tolerance by the accumulated
   // scale keeps the POST-transform deviation within the mm tolerance.
   const scale = matrixLinearScale(matrix);
-  const userTolerance = scale > 0 ? ctx.toleranceMm / scale : ctx.toleranceMm;
+  const userTolerance = Math.max(
+    1e-6,
+    scale > 0 && Number.isFinite(scale) ? ctx.toleranceMm / scale : ctx.toleranceMm,
+  );
 
   const geometry = drawableGeometry(el, tag, userTolerance);
   if (geometry.kind !== 'ok') {
@@ -489,14 +521,20 @@ function importDrawable(el: Element, tag: string, matrix: Matrix, paint: PaintCo
 
   // Map every subpath into object mm; collapse duplicates the transform
   // may have created (e.g. a degenerate scale) so the planner never sees
-  // a zero-length segment.
+  // a zero-length segment, and reject subpaths with non-finite coords.
   const mapped: Point[][] = [];
+  let hadNonFinite = false;
   for (const subpath of geometry.subpaths) {
-    const points = dedupeConsecutive(subpath.map((p) => applyMatrix(matrix, p)));
+    const transformed = subpath.map((p) => applyMatrix(matrix, p));
+    if (transformed.some((pt) => !Number.isFinite(pt.x) || !Number.isFinite(pt.y))) {
+      hadNonFinite = true;
+      continue;
+    }
+    const points = dedupeConsecutive(transformed);
     if (points.length >= 2) mapped.push(points);
   }
   if (mapped.length === 0) {
-    noteSkip(ctx, tag, 'empty');
+    noteSkip(ctx, tag, hadNonFinite ? 'invalid' : 'empty');
     return;
   }
 
@@ -518,38 +556,50 @@ function noteDefaultStroke(ctx: WalkContext, tag: string): void {
   ctx.defaultStrokeCounts.set(tag, (ctx.defaultStrokeCounts.get(tag) ?? 0) + 1);
 }
 
-function walkElement(el: Element, matrix: Matrix, inherited: PaintContext, ctx: WalkContext): void {
-  const tag = elementTag(el);
-  if (IGNORED_TAGS.has(tag)) return;
+function walkElement(rootEl: Element, rootMatrix: Matrix, rootPaint: PaintContext, ctx: WalkContext): void {
+  const stack: Array<{ el: Element; matrix: Matrix; inherited: PaintContext }> = [
+    { el: rootEl, matrix: rootMatrix, inherited: rootPaint },
+  ];
 
-  let composed = matrix;
-  const transform = el.getAttribute('transform');
-  if (transform !== null) {
-    const parsed = parseTransform(transform);
-    if (!parsed.ok) {
-      // Skip the whole subtree: geometry at a silently-wrong position
-      // would be worse than the reported skip.
-      noteSkip(ctx, tag, 'invalid');
-      return;
+  while (stack.length > 0) {
+    const { el, matrix, inherited } = stack.pop()!;
+    const tag = elementTag(el);
+    if (IGNORED_TAGS.has(tag)) continue;
+
+    let composed = matrix;
+    const transform = el.getAttribute('transform');
+    if (transform !== null) {
+      const parsed = parseTransform(transform);
+      if (!parsed.ok || !isFiniteMatrix(parsed.matrix)) {
+        // Skip the whole subtree: geometry at a silently-wrong position
+        // would be worse than the reported skip.
+        noteSkip(ctx, tag, 'invalid');
+        continue;
+      }
+      composed = composeTransforms(matrix, parsed.matrix);
+      if (!isFiniteMatrix(composed)) {
+        noteSkip(ctx, tag, 'invalid');
+        continue;
+      }
     }
-    composed = composeTransforms(matrix, parsed.matrix);
-  }
 
-  const paint = resolvePaint(el, inherited);
+    const paint = resolvePaint(el, inherited);
 
-  if (CONTAINER_TAGS.has(tag)) {
-    for (const child of Array.from(el.children)) {
-      walkElement(child, composed, paint, ctx);
+    if (CONTAINER_TAGS.has(tag)) {
+      const children = el.children;
+      for (let i = children.length - 1; i >= 0; i -= 1) {
+        stack.push({ el: children[i], matrix: composed, inherited: paint });
+      }
+      continue;
     }
-    return;
+    if (DRAWABLE_TAGS.has(tag)) {
+      importDrawable(el, tag, composed, paint, ctx);
+      continue;
+    }
+    // text, image, use, style, and anything unknown — subtree-granular:
+    // children are neither walked nor reported individually.
+    noteSkip(ctx, tag, 'unsupported');
   }
-  if (DRAWABLE_TAGS.has(tag)) {
-    importDrawable(el, tag, composed, paint, ctx);
-    return;
-  }
-  // text, image, use, style, and anything unknown — subtree-granular:
-  // children are neither walked nor reported individually.
-  noteSkip(ctx, tag, 'unsupported');
 }
 
 // ---------------------------------------------------------------------------

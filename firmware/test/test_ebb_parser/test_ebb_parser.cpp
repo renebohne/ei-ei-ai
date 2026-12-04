@@ -700,6 +700,36 @@ void test_parser_cr_lf_and_crlf() {
   assertStatus(r, ParseStatus::Ignored);
 }
 
+void test_parser_fuzz_corpus_recovers_per_line() {
+  EbbParser parser;
+  // Deterministic fuzz corpus: wrong-baud high-bit noise, NULs, partial lines,
+  // 200-byte overlong garbage, extreme/malformed args, and JSON-like fragments.
+  const uint8_t noise[] = {0xFF, 0xFE, 0x00, 0x81, 0xA5, 0x1B, '\r'};
+  for (uint8_t b : noise) {
+    parser.feed(b);
+  }
+  for (int i = 0; i < 200; ++i) {
+    parser.feed(static_cast<uint8_t>('A' + (i % 26)));
+  }
+  TEST_ASSERT_EQUAL(ParseStatus::LineTooLong, parser.feed('\r').status);
+
+  const char* garbageLines[] = {
+      "SM,99999999999999,0,0",
+      "SM,100,abc,def",
+      "SC,999,1",
+      "EM,2,1",
+      "SP,-1,100",
+      "{bad json",
+      ";;;,,,",
+  };
+  for (const char* line : garbageLines) {
+    ParseResult res = parseBody(parser, line);
+    TEST_ASSERT_TRUE(res.status != ParseStatus::Ok && res.status != ParseStatus::NeedMore);
+  }
+  // Recovery is immediate: the next valid command parses cleanly.
+  assertOk(parseBody(parser, "QP"), CommandId::QueryPen, 0);
+}
+
 void test_parser_unknown_and_malformed_are_distinguishable() {
   EbbParser parser;
   assertStatus(parseBody(parser, "ZZ"), ParseStatus::UnknownCommand);
@@ -1240,6 +1270,7 @@ int main() {
   RUN_TEST(test_parser_exact_max_line_and_overlong_recovery);
   RUN_TEST(test_parser_control_nul_and_garbage_bytes);
   RUN_TEST(test_parser_empty_lines_are_ignored);
+  RUN_TEST(test_parser_fuzz_corpus_recovers_per_line);
 
   // Device adapter: framing, boot bytes, uniform errors, ES, pen, counters.
   RUN_TEST(test_device_version_line_exact_bytes);

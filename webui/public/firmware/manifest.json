@@ -1,6 +1,6 @@
 {
-  "version": "0.1",
-  "generatedAt": "2026-12-02T18:23:34.354Z",
+  "version": "0.3",
+  "generatedAt": "2026-12-04T20:40:50.044Z",
   "boards": [
     {
       "id": "uno",
@@ -9,8 +9,8 @@
       "protocol": "stk500v1",
       "baud": 115200,
       "file": "eieiai-uno.hex",
-      "size": 63746,
-      "sha256": "b0eac76f266aff1592d119de7f670a5dfa74b7f533993a1079488e09e8bbb8fe"
+      "size": 85571,
+      "sha256": "8c9d6b0e52936ebd40c3f9c2c2f0c3d41969b8d1461d932def824b8796a4bf88"
     },
     {
       "id": "megapi",
@@ -19,8 +19,58 @@
       "protocol": "stk500v2",
       "baud": 115200,
       "file": "eieiai-megapi.hex",
-      "size": 105555,
-      "sha256": "02647989ba3a89d09bb9ff5fb78996392c781f887f166464d41aa2c720e47b88"
+      "size": 127973,
+      "sha256": "4c4d121597c7d0be42a1a8962c1f2fcb2737286baf0646e472be80728402924d"
+    },
+    {
+      "id": "esp32-d1-r32",
+      "name": "Wemos D1 R32 (ESP32 + CNC Shield v3)",
+      "mcu": "esp32",
+      "protocol": "esptool",
+      "baud": 460800,
+      "file": "eieiai-esp32-d1-r32.bin",
+      "size": 1167776,
+      "sha256": "ab1492115bd2df77364c74abbf7657221f5e0f20b7a618e8515386097269c0e2"
+    },
+    {
+      "id": "mks-dlc32",
+      "name": "MKS DLC32 (ESP32 + I2SO)",
+      "mcu": "esp32",
+      "protocol": "esptool",
+      "baud": 460800,
+      "file": "eieiai-mks-dlc32.bin",
+      "size": 1167840,
+      "sha256": "9b9e42a9d4c3e516e0b3301936672f747c6b8b0c56fdde12db3be43e4500381b"
+    },
+    {
+      "id": "mks-tinybee",
+      "name": "MKS TinyBee (ESP32 + I2SO)",
+      "mcu": "esp32",
+      "protocol": "esptool",
+      "baud": 460800,
+      "file": "eieiai-mks-tinybee.bin",
+      "size": 1167840,
+      "sha256": "07f0e05fc921628c99d295bde1ee0a1dbec72874d0f8a4ff7a9673b8a296ecb8"
+    },
+    {
+      "id": "esp32s3",
+      "name": "ESP32-S3",
+      "mcu": "esp32s3",
+      "protocol": "esptool",
+      "baud": 921600,
+      "file": "eieiai-esp32s3.bin",
+      "size": 1151600,
+      "sha256": "875ebf12fedbe6f0b8d480b648a4562ebb1937abeada007aa7728ae7da039c29"
+    },
+    {
+      "id": "skr-pico",
+      "name": "BTT SKR Pico v1.0 (RP2040)",
+      "mcu": "rp2040",
+      "protocol": "uf2",
+      "baud": 115200,
+      "file": "eieiai-skr-pico.uf2",
+      "size": 147456,
+      "sha256": "5c1776eb1523aef9b43fe873c2f292e12d2b33fad1d444704bffe3e8ad60e62e"
     }
   ]
 }

@@ -128,8 +128,10 @@ struct State {
 #endif
   volatile bool move_active = false;
   volatile uint32_t remaining_idle_us = 0;
-  volatile uint16_t servo_pulse_ticks = 375;  // 1500 us / 4 us = 375 ticks
-  volatile uint8_t servo_phase = 0;           // 0 = high pulse, 1..N = low period
+  volatile uint16_t servo_pulse_ticks = 375;   // 1500 us / 4 us = 375 ticks
+  volatile uint16_t servo_target_ticks = 375;  // target ticks for ramped servo moves
+  volatile uint8_t servo_step_ticks = 0;       // 0 = instant, >0 = max ticks per 20 ms frame
+  volatile uint8_t servo_phase = 0;            // 0 = high pulse, 1..N = low period
 };
 
 inline State& s() {
@@ -255,11 +257,21 @@ inline void applyHardwareConfig(const ::eieiai::core::MachineConfig& cfg, bool m
   sei();
 }
 
-inline void setServoEbbPos(uint16_t ebb_pos) {
+inline void setServoEbbPos(uint16_t ebb_pos, uint16_t rate = 0) {
   const uint16_t us = ebbServoToPulseUs(ebb_pos);
-  const uint16_t ticks = static_cast<uint16_t>(us / 4u);
+  const uint16_t raw_ticks = static_cast<uint16_t>(us / 4u);
+  const uint16_t clamped = raw_ticks < 150u ? 150u : (raw_ticks > 600u ? 600u : raw_ticks);
+  uint8_t step_ticks = 0;
+  if (rate > 0u) {
+    const uint32_t scaled = (static_cast<uint32_t>(rate) * 3u + 50u) / 100u;
+    step_ticks = scaled < 1u ? 1u : (scaled > 250u ? 250u : static_cast<uint8_t>(scaled));
+  }
   cli();
-  isr_state::s().servo_pulse_ticks = ticks < 150u ? 150u : (ticks > 600u ? 600u : ticks);
+  isr_state::s().servo_target_ticks = clamped;
+  isr_state::s().servo_step_ticks = step_ticks;
+  if (step_ticks == 0u) {
+    isr_state::s().servo_pulse_ticks = clamped;
+  }
   sei();
 }
 
@@ -381,7 +393,16 @@ ISR(TIMER2_COMPA_vect) {
   static uint16_t rem_ticks = 0;
 
   if (st.servo_phase == 0) {
-    // Start of 20 ms frame: drive servo HIGH and schedule pulse_ticks
+    // Start of 20 ms frame: ramp pulse toward target if rate > 0, then drive HIGH
+    if (st.servo_step_ticks == 0u) {
+      st.servo_pulse_ticks = st.servo_target_ticks;
+    } else if (st.servo_pulse_ticks < st.servo_target_ticks) {
+      const uint16_t diff = st.servo_target_ticks - st.servo_pulse_ticks;
+      st.servo_pulse_ticks += (diff > st.servo_step_ticks) ? st.servo_step_ticks : diff;
+    } else if (st.servo_pulse_ticks > st.servo_target_ticks) {
+      const uint16_t diff = st.servo_pulse_ticks - st.servo_target_ticks;
+      st.servo_pulse_ticks -= (diff > st.servo_step_ticks) ? st.servo_step_ticks : diff;
+    }
     st.servo_pin.setHigh();
     frame_ms = 0;
     const uint16_t pt = st.servo_pulse_ticks;

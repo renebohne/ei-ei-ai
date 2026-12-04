@@ -59,7 +59,9 @@
 #include <stdint.h>
 
 #include "core/config.hpp"
+#include "core/job_control.hpp"
 #include "core/machine.hpp"
+#include "core/wifi_config.hpp"
 #include "protocol/ebb/ebb_parser.hpp"
 #include "protocol/json/json_channel.hpp"
 
@@ -78,7 +80,11 @@ namespace eieiai::protocol::eieiai {
 /// replies and JSON management channel responses (`config.get` with motion
 /// limits) fit cleanly without truncation.
 struct Response {
+#if defined(__AVR__)
   static constexpr uint16_t kCapacity = 576;
+#else
+  static constexpr uint16_t kCapacity = 768;
+#endif
 
   char bytes[kCapacity] = {};
   uint16_t length = 0;
@@ -118,6 +124,34 @@ class EieiaiDevice {
   void attachConfig(::eieiai::core::ConfigManager* cfg) { cfg_ = cfg; }
   const ::eieiai::core::ConfigManager* config() const { return cfg_; }
 
+  using WifiSaveCallback = void (*)(void* ctx);
+  void attachWifi(::eieiai::core::WifiCredentials* wifi,
+                  WifiSaveCallback save_cb = nullptr, void* ctx = nullptr,
+                  const ::eieiai::core::WifiRuntimeStatus* rt = nullptr) {
+    wifi_ = wifi;
+    wifi_save_cb_ = save_cb;
+    wifi_save_ctx_ = ctx;
+    wifi_rt_ = rt;
+  }
+
+  void attachJobControl(::eieiai::core::JobControlState* job_ctrl,
+                        const ::eieiai::core::JobStorageHooks* hooks = nullptr) {
+    job_ctrl_ = job_ctrl;
+    job_hooks_ = hooks;
+  }
+
+  void attachAccessControl(::eieiai::core::AccessControl* access) {
+    access_ctrl_ = access;
+  }
+
+  void setActiveChannel(::eieiai::core::ClientChannel ch) { active_channel_ = ch; }
+  void setInternalFeed(bool internal) { internal_feed_ = internal; }
+  uint32_t takePendingBaudRate() {
+    const uint32_t r = pending_baud_rate_;
+    pending_baud_rate_ = 0;
+    return r;
+  }
+
   /// Read-only access to the machine model (tests / diagnostics).
   const ::eieiai::core::Machine& machine() const;
 
@@ -125,6 +159,8 @@ class EieiaiDevice {
   /// and updated live by SC,4 / SC,5).
   int32_t penUpPos() const { return pen_up_pos_; }
   int32_t penDownPos() const { return pen_down_pos_; }
+  int32_t penUpRate() const { return pen_up_rate_; }
+  int32_t penDownRate() const { return pen_down_rate_; }
 
  private:
   bool enqueueAction(const ::eieiai::core::Action& action);
@@ -138,12 +174,16 @@ class EieiaiDevice {
   uint32_t now_us_ = 0;
   int32_t pen_up_pos_ = 0;    // SC,4 — stored, never affects a wire byte
   int32_t pen_down_pos_ = 0;  // SC,5 — stored, never affects a wire byte
+  int32_t pen_up_rate_ = 0;   // SC,11 — 0 = instant, >0 = ramp rate
+  int32_t pen_down_rate_ = 0; // SC,12 — 0 = instant, >0 = ramp rate
   bool pen_target_up_ = true;  // target of the last ENQUEUED SP/TP, for TP
   uint32_t node_count_ = 0;
   uint8_t layer_ = 0;
   static constexpr uint16_t kMaxJsonLine =
 #if defined(EIEIAI_TARGET_UNO)
       256;
+#elif defined(EIEIAI_TARGET_ESP32)
+      1280;
 #else
       640;
 #endif
@@ -151,6 +191,16 @@ class EieiaiDevice {
   uint16_t json_len_ = 0;
   bool in_json_line_ = false;
   bool json_overlong_ = false;
+  ::eieiai::core::WifiCredentials* wifi_ = nullptr;
+  WifiSaveCallback wifi_save_cb_ = nullptr;
+  void* wifi_save_ctx_ = nullptr;
+  const ::eieiai::core::WifiRuntimeStatus* wifi_rt_ = nullptr;
+  ::eieiai::core::JobControlState* job_ctrl_ = nullptr;
+  const ::eieiai::core::JobStorageHooks* job_hooks_ = nullptr;
+  ::eieiai::core::AccessControl* access_ctrl_ = nullptr;
+  ::eieiai::core::ClientChannel active_channel_ = ::eieiai::core::ClientChannel::Usb;
+  bool internal_feed_ = false;
+  uint32_t pending_baud_rate_ = 0;
 };
 
 // ---------------------------------------------------------------------------
@@ -190,7 +240,10 @@ inline void appendHexByte(Response& out, uint8_t value) {
 
 inline void appendPinJson(Response& out, uint8_t pin, ::eieiai::core::BoardId board) {
   out.appendChar('"');
-  if (board == ::eieiai::core::BoardId::MegaPi && pin >= 54 && pin <= 69) {
+  if (::eieiai::core::isI2soPin(pin)) {
+    out.appendP(EIEIAI_PSTR("I2SO."));
+    appendUnsignedDecimal(out, ::eieiai::core::i2soIndex(pin));
+  } else if (board == ::eieiai::core::BoardId::MegaPi && pin >= 54 && pin <= 69) {
     out.appendChar('A');
     appendUnsignedDecimal(out, static_cast<uint32_t>(pin - 54));
   } else {
@@ -268,6 +321,8 @@ inline void EieiaiDevice::reset() {
   } else {
     pen_up_pos_ = 0;
     pen_down_pos_ = 0;
+    pen_up_rate_ = 0;
+    pen_down_rate_ = 0;
   }
   pen_target_up_ = true;
   node_count_ = 0;
@@ -301,6 +356,23 @@ inline void EieiaiDevice::handleCommand(const ::eieiai::protocol::ebb::Command& 
   using ::eieiai::core::ActionType;
   using ::eieiai::protocol::ebb::CommandId;
 
+  if (!internal_feed_) {
+    const bool mutates_motion =
+        command.id == CommandId::EnableMotors ||
+        command.id == CommandId::StepperConfigure ||
+        command.id == CommandId::SetPen ||
+        command.id == CommandId::TogglePen ||
+        command.id == CommandId::StepperMove ||
+        command.id == CommandId::ClearSteps;
+    if (mutates_motion) {
+      if ((access_ctrl_ && !access_ctrl_->isAuthed(active_channel_)) ||
+          (job_ctrl_ && job_ctrl_->isActive())) {
+        out.appendP(EIEIAI_PSTR("unknown CMD\r\n"));
+        return;
+      }
+    }
+  }
+
   switch (command.id) {
     case CommandId::Version:
       out.appendP(EIEIAI_PSTR("EBBv13_and_above Protocol emulated by eieiai V0.1\r\n"));
@@ -316,8 +388,12 @@ inline void EieiaiDevice::handleCommand(const ::eieiai::protocol::ebb::Command& 
         pen_up_pos_ = command.args[1];
       } else if (command.args[0] == 5) {
         pen_down_pos_ = command.args[1];
+      } else if (command.args[0] == 11) {
+        pen_up_rate_ = command.args[1];
+      } else if (command.args[0] == 12) {
+        pen_down_rate_ = command.args[1];
       }
-      // 6/7 are OK-ignored; 11/12 are stored-unused and have no v1 consumer.
+      // 6/7 are OK-ignored.
       out.appendP(EIEIAI_PSTR("OK\r\n"));
       return;
 
@@ -355,7 +431,14 @@ inline void EieiaiDevice::handleCommand(const ::eieiai::protocol::ebb::Command& 
     case CommandId::StepperMove: {
       Action action{};
       action.type = ActionType::Move;
-      action.duration_us = static_cast<uint32_t>(command.args[0]) * 1000u;
+      uint32_t dur_us = static_cast<uint32_t>(command.args[0]) * 1000u;
+      if (internal_feed_ && job_ctrl_ && job_ctrl_->speed_pct != 100u && dur_us > 0u) {
+        uint64_t scaled = (static_cast<uint64_t>(dur_us) * 100u) / job_ctrl_->speed_pct;
+        if (scaled < 1000u) scaled = 1000u;
+        if (scaled > 100000000u) scaled = 100000000u;
+        dur_us = static_cast<uint32_t>(scaled);
+      }
+      action.duration_us = dur_us;
       action.steps[0] = command.args[1];
       action.steps[1] = command.argc == 3 ? command.args[2] : 0;
       if (action.steps[0] == 0 && action.steps[1] == 0) {
@@ -401,6 +484,13 @@ inline void EieiaiDevice::handleCommand(const ::eieiai::protocol::ebb::Command& 
       return;
 
     case CommandId::EmergencyStop: {
+      if (job_ctrl_ && job_ctrl_->isActive()) {
+        if (job_hooks_ && job_hooks_->abort_job) {
+          job_hooks_->abort_job(job_hooks_->ctx);
+        } else {
+          job_ctrl_->abort();
+        }
+      }
       const ::eieiai::core::EstopReport report = machine_.emergencyStop();
       pen_target_up_ = true;  // ES raises the pen; the queued target follows
       out.appendChar(report.interrupted ? '1' : '0');
@@ -487,7 +577,33 @@ inline void EieiaiDevice::handleJsonLine(const char* line, Response& out) {
     out.appendP(JsonChannel::boardName(board));
     out.appendP(EIEIAI_PSTR("\",\"mcu\":\""));
     out.appendP(JsonChannel::mcuName(board));
-    out.appendP(EIEIAI_PSTR("\",\"capabilities\":[\"json\",\"lookahead\",\"eeprom\",\"baud-115200\"]}\r\n"));
+    out.appendP(EIEIAI_PSTR("\",\"wifi\":"));
+    out.appendP(::eieiai::core::supportsWifi(board) ? EIEIAI_PSTR("true") : EIEIAI_PSTR("false"));
+    if (access_ctrl_) {
+      out.appendP(EIEIAI_PSTR(",\"authRequired\":"));
+      out.appendP(access_ctrl_->hasPassword() ? EIEIAI_PSTR("true") : EIEIAI_PSTR("false"));
+    }
+    out.appendP(EIEIAI_PSTR(",\"capabilities\":[\"json\",\"lookahead\",\"eeprom\",\"baud-115200\""));
+    if (job_ctrl_ && job_ctrl_->storage_supported) {
+      out.appendP(EIEIAI_PSTR(",\"job-storage\""));
+    }
+    out.appendP(EIEIAI_PSTR("]}\r\n"));
+    return;
+  }
+
+  if (EIEIAI_STRCMP_P(cmd, EIEIAI_PSTR("auth")) == 0) {
+    if (!access_ctrl_) {
+      out.appendP(EIEIAI_PSTR("{\"ok\":true,\"cmd\":\"auth\"}\r\n"));
+      return;
+    }
+    char pw[33] = {};
+    const char* pw_val = jd::findJsonKey(line, line + len, EIEIAI_JSON_PSTR("password"));
+    if (!pw_val || !jd::readJsonString(pw_val, pw, sizeof(pw)) ||
+        !access_ctrl_->authenticate(active_channel_, pw)) {
+      out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"auth\",\"error\":\"invalid_password\"}\r\n"));
+      return;
+    }
+    out.appendP(EIEIAI_PSTR("{\"ok\":true,\"cmd\":\"auth\"}\r\n"));
     return;
   }
 
@@ -506,8 +622,171 @@ inline void EieiaiDevice::handleJsonLine(const char* line, Response& out) {
     out.appendP(machine_.penUp() ? EIEIAI_PSTR("false") : EIEIAI_PSTR("true"));
     out.appendP(EIEIAI_PSTR(",\"motorsEnabled\":"));
     out.appendP(machine_.motorsEnabled() ? EIEIAI_PSTR("true") : EIEIAI_PSTR("false"));
+    if (wifi_rt_ && ::eieiai::core::supportsWifi(board)) {
+      out.appendP(EIEIAI_PSTR(",\"wifiMode\":\""));
+      out.append(::eieiai::core::wifiModeName(wifi_rt_->mode));
+      out.appendP(EIEIAI_PSTR("\",\"ip\":\""));
+      out.append(wifi_rt_->ip);
+      out.appendChar('"');
+    }
+    if (job_ctrl_ && job_ctrl_->storage_supported) {
+      out.appendP(EIEIAI_PSTR(",\"storageFreeBytes\":"));
+      ::eieiai::protocol::eieiai::detail::appendUnsignedDecimal(out, job_ctrl_->storage_free);
+      out.appendP(EIEIAI_PSTR(",\"storageTotalBytes\":"));
+      ::eieiai::protocol::eieiai::detail::appendUnsignedDecimal(out, job_ctrl_->storage_total);
+      out.appendP(EIEIAI_PSTR(",\"jobState\":\""));
+      out.append(::eieiai::core::jobStateName(job_ctrl_->state));
+      out.appendP(EIEIAI_PSTR("\",\"jobName\":\""));
+      out.append(job_ctrl_->name);
+      out.appendP(EIEIAI_PSTR("\",\"jobBytesDone\":"));
+      ::eieiai::protocol::eieiai::detail::appendUnsignedDecimal(out, job_ctrl_->bytes_done);
+      out.appendP(EIEIAI_PSTR(",\"jobBytesTotal\":"));
+      ::eieiai::protocol::eieiai::detail::appendUnsignedDecimal(out, job_ctrl_->bytes_total);
+      out.appendP(EIEIAI_PSTR(",\"speedPct\":"));
+      ::eieiai::protocol::eieiai::detail::appendUnsignedDecimal(out, job_ctrl_->speed_pct);
+    }
     out.appendP(EIEIAI_PSTR(",\"lastError\":null}\r\n"));
     return;
+  }
+
+  if (EIEIAI_STRCMP_P(cmd, EIEIAI_PSTR("baud")) == 0) {
+    int32_t rate = 0;
+    const char* v = jd::findJsonKey(line, line + len, EIEIAI_JSON_PSTR("rate"));
+    if (!v || !jd::readJsonInt(v, rate) || (rate != 9600 && rate != 115200)) {
+      out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"baud\",\"error\":\"invalid_args\"}\r\n"));
+      return;
+    }
+    pending_baud_rate_ = static_cast<uint32_t>(rate);
+    out.appendP(EIEIAI_PSTR("{\"ok\":true,\"cmd\":\"baud\",\"rate\":"));
+    ::eieiai::protocol::eieiai::detail::appendUnsignedDecimal(out, pending_baud_rate_);
+    out.appendP(EIEIAI_PSTR("}\r\n"));
+    return;
+  }
+
+  auto requireAuth = [&]() -> bool {
+    if (access_ctrl_ && !access_ctrl_->isAuthed(active_channel_)) {
+      out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\""));
+      out.append(cmd);
+      out.appendP(EIEIAI_PSTR("\",\"error\":\"unauthorized\"}\r\n"));
+      return false;
+    }
+    return true;
+  };
+
+  if (strncmp(cmd, "job.", 4) == 0) {
+    if (!requireAuth()) return;
+    if (!job_ctrl_ || !job_ctrl_->storage_supported || !job_hooks_) {
+      out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\""));
+      out.append(cmd);
+      out.appendP(EIEIAI_PSTR("\",\"error\":\"unsupported\"}\r\n"));
+      return;
+    }
+    if (EIEIAI_STRCMP_P(cmd, EIEIAI_PSTR("job.begin")) == 0) {
+      if (job_ctrl_->isActive()) {
+        out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"job.begin\",\"error\":\"plot_active\"}\r\n"));
+        return;
+      }
+      char jname[48] = "job.ebb";
+      if (const char* v = jd::findJsonKey(line, line + len, EIEIAI_JSON_PSTR("name"))) {
+        if (!jd::readJsonString(v, jname, sizeof(jname))) {
+          out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"job.begin\",\"error\":\"invalid_args\"}\r\n"));
+          return;
+        }
+      }
+      int32_t jsize = 0;
+      if (const char* v = jd::findJsonKey(line, line + len, EIEIAI_JSON_PSTR("size"))) {
+        if (!jd::readJsonInt(v, jsize) || jsize < 0) {
+          out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"job.begin\",\"error\":\"invalid_args\"}\r\n"));
+          return;
+        }
+      }
+      if (!job_hooks_->begin_upload || !job_hooks_->begin_upload(job_hooks_->ctx, jname, static_cast<uint32_t>(jsize))) {
+        out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"job.begin\",\"error\":\"storage_error\"}\r\n"));
+        return;
+      }
+      out.appendP(EIEIAI_PSTR("{\"ok\":true,\"cmd\":\"job.begin\"}\r\n"));
+      return;
+    }
+    if (EIEIAI_STRCMP_P(cmd, EIEIAI_PSTR("job.chunk")) == 0) {
+      if (job_ctrl_->isActive()) {
+        out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"job.chunk\",\"error\":\"plot_active\"}\r\n"));
+        return;
+      }
+      char chunk[512] = {};
+      const char* v = jd::findJsonKey(line, line + len, EIEIAI_JSON_PSTR("data"));
+      if (!v || !jd::readJsonString(v, chunk, sizeof(chunk))) {
+        out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"job.chunk\",\"error\":\"invalid_args\"}\r\n"));
+        return;
+      }
+      uint32_t written = 0;
+      if (!job_hooks_->write_chunk || !job_hooks_->write_chunk(job_hooks_->ctx, chunk, static_cast<uint16_t>(strlen(chunk)), &written)) {
+        out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"job.chunk\",\"error\":\"storage_error\"}\r\n"));
+        return;
+      }
+      out.appendP(EIEIAI_PSTR("{\"ok\":true,\"cmd\":\"job.chunk\",\"bytesWritten\":"));
+      ::eieiai::protocol::eieiai::detail::appendUnsignedDecimal(out, written);
+      out.appendP(EIEIAI_PSTR("}\r\n"));
+      return;
+    }
+    if (EIEIAI_STRCMP_P(cmd, EIEIAI_PSTR("job.end")) == 0) {
+      uint32_t total = 0;
+      if (!job_hooks_->end_upload || !job_hooks_->end_upload(job_hooks_->ctx, &total)) {
+        out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"job.end\",\"error\":\"storage_error\"}\r\n"));
+        return;
+      }
+      out.appendP(EIEIAI_PSTR("{\"ok\":true,\"cmd\":\"job.end\",\"size\":"));
+      ::eieiai::protocol::eieiai::detail::appendUnsignedDecimal(out, total);
+      out.appendP(EIEIAI_PSTR("}\r\n"));
+      return;
+    }
+    if (EIEIAI_STRCMP_P(cmd, EIEIAI_PSTR("job.start")) == 0) {
+      if (job_ctrl_->isActive()) {
+        out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"job.start\",\"error\":\"plot_active\"}\r\n"));
+        return;
+      }
+      if (!job_hooks_->start_job || !job_hooks_->start_job(job_hooks_->ctx)) {
+        out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"job.start\",\"error\":\"no_job\"}\r\n"));
+        return;
+      }
+      out.appendP(EIEIAI_PSTR("{\"ok\":true,\"cmd\":\"job.start\"}\r\n"));
+      return;
+    }
+    if (EIEIAI_STRCMP_P(cmd, EIEIAI_PSTR("job.pause")) == 0) {
+      if (!job_hooks_->pause_job || !job_hooks_->pause_job(job_hooks_->ctx)) {
+        out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"job.pause\",\"error\":\"not_running\"}\r\n"));
+        return;
+      }
+      out.appendP(EIEIAI_PSTR("{\"ok\":true,\"cmd\":\"job.pause\"}\r\n"));
+      return;
+    }
+    if (EIEIAI_STRCMP_P(cmd, EIEIAI_PSTR("job.resume")) == 0) {
+      if (!job_hooks_->resume_job || !job_hooks_->resume_job(job_hooks_->ctx)) {
+        out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"job.resume\",\"error\":\"not_paused\"}\r\n"));
+        return;
+      }
+      out.appendP(EIEIAI_PSTR("{\"ok\":true,\"cmd\":\"job.resume\"}\r\n"));
+      return;
+    }
+    if (EIEIAI_STRCMP_P(cmd, EIEIAI_PSTR("job.abort")) == 0) {
+      if (job_hooks_->abort_job) job_hooks_->abort_job(job_hooks_->ctx);
+      else job_ctrl_->abort();
+      machine_.emergencyStop();
+      pen_target_up_ = true;
+      out.appendP(EIEIAI_PSTR("{\"ok\":true,\"cmd\":\"job.abort\"}\r\n"));
+      return;
+    }
+    if (EIEIAI_STRCMP_P(cmd, EIEIAI_PSTR("job.speed")) == 0) {
+      int32_t pct = 100;
+      const char* v = jd::findJsonKey(line, line + len, EIEIAI_JSON_PSTR("percent"));
+      if (!v || !jd::readJsonInt(v, pct) || !job_ctrl_->setSpeedPct(pct)) {
+        out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"job.speed\",\"error\":\"invalid_args\"}\r\n"));
+        return;
+      }
+      out.appendP(EIEIAI_PSTR("{\"ok\":true,\"cmd\":\"job.speed\",\"percent\":"));
+      ::eieiai::protocol::eieiai::detail::appendUnsignedDecimal(out, job_ctrl_->speed_pct);
+      out.appendP(EIEIAI_PSTR("}\r\n"));
+      return;
+    }
   }
 
   if (EIEIAI_STRCMP_P(cmd, EIEIAI_PSTR("es.clear")) == 0) {
@@ -558,11 +837,44 @@ inline void EieiaiDevice::handleJsonLine(const char* line, Response& out) {
     ::eieiai::protocol::eieiai::detail::appendUnsignedDecimal(out, c.junction_deviation_um);
     out.appendP(EIEIAI_PSTR("},\"safety\":{\"idleTimeoutMs\":"));
     ::eieiai::protocol::eieiai::detail::appendUnsignedDecimal(out, c.idle_timeout_ms);
-    out.appendP(EIEIAI_PSTR("}}}\r\n"));
+    out.appendChar('}');
+    if (wifi_ && ::eieiai::core::supportsWifi(board)) {
+      auto appendEscaped = [&](const char* s) {
+        out.appendChar('"');
+        for (; s && *s; ++s) {
+          if (*s == '"' || *s == '\\') out.appendChar('\\');
+          out.appendChar(*s);
+        }
+        out.appendChar('"');
+      };
+      out.appendP(EIEIAI_PSTR(",\"wifi\":{\"enabled\":"));
+      out.appendP(wifi_->enabled ? EIEIAI_PSTR("true") : EIEIAI_PSTR("false"));
+      out.appendP(EIEIAI_PSTR(",\"hostname\":"));
+      appendEscaped(wifi_->hostname);
+      out.appendP(EIEIAI_PSTR(",\"apSsid\":"));
+      appendEscaped(wifi_->ap_ssid);
+      out.appendP(EIEIAI_PSTR(",\"apHasPassword\":"));
+      out.appendP(wifi_->ap_password[0] != '\0' ? EIEIAI_PSTR("true") : EIEIAI_PSTR("false"));
+      out.appendP(EIEIAI_PSTR(",\"ssid\":"));
+      appendEscaped(wifi_->ssid);
+      out.appendP(EIEIAI_PSTR(",\"hasPassword\":"));
+      out.appendP(wifi_->password[0] != '\0' ? EIEIAI_PSTR("true") : EIEIAI_PSTR("false"));
+      out.appendChar('}');
+    }
+    if (access_ctrl_) {
+      out.appendP(EIEIAI_PSTR(",\"hasAccessPassword\":"));
+      out.appendP(access_ctrl_->hasPassword() ? EIEIAI_PSTR("true") : EIEIAI_PSTR("false"));
+    }
+    out.appendP(EIEIAI_PSTR("}}\r\n"));
     return;
   }
 
   if (EIEIAI_STRCMP_P(cmd, EIEIAI_PSTR("config.reset")) == 0) {
+    if (!requireAuth()) return;
+    if (job_ctrl_ && job_ctrl_->isActive()) {
+      out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"config.reset\",\"error\":\"plot_active\"}\r\n"));
+      return;
+    }
     if (!machine_.canApplyConfig()) {
       out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"config.reset\",\"error\":\"busy\"}\r\n"));
       return;
@@ -575,6 +887,11 @@ inline void EieiaiDevice::handleJsonLine(const char* line, Response& out) {
   }
 
   if (EIEIAI_STRCMP_P(cmd, EIEIAI_PSTR("config.set")) == 0) {
+    if (!requireAuth()) return;
+    if (job_ctrl_ && job_ctrl_->isActive()) {
+      out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"config.set\",\"error\":\"plot_active\"}\r\n"));
+      return;
+    }
     if (!machine_.canApplyConfig()) {
       out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"config.set\",\"error\":\"busy\",\"detail\":\"must be IDLE\"}\r\n"));
       return;
@@ -655,10 +972,95 @@ inline void EieiaiDevice::handleJsonLine(const char* line, Response& out) {
       }
     }
 
+    ::eieiai::core::WifiCredentials next_wifi{};
+    bool has_wifi_patch = false;
+    if (const char* wf = jd::findJsonKey(c_val, c_end, EIEIAI_JSON_PSTR("wifi"))) {
+      if (const char* wf_end = jd::findObjectEnd(wf)) {
+        if (!wifi_ || !::eieiai::core::supportsWifi(board)) {
+          out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"config.set\",\"error\":\"wifi_unsupported\"}\r\n"));
+          return;
+        }
+        has_wifi_patch = true;
+        next_wifi = *wifi_;
+        bool en_v = next_wifi.enabled;
+        if (const char* v = jd::findJsonKey(wf, wf_end, EIEIAI_JSON_PSTR("enabled"))) {
+          if (jd::readJsonBool(v, en_v)) next_wifi.enabled = en_v;
+        }
+        char host_buf[33] = {};
+        char ap_ssid_buf[33] = {};
+        char ap_pass_buf[65] = {};
+        char ssid_buf[33] = {};
+        char pass_buf[65] = {};
+        const char* host_ptr = next_wifi.hostname;
+        const char* ap_ssid_ptr = next_wifi.ap_ssid;
+        const char* ap_pass_ptr = next_wifi.ap_password;
+        const char* ssid_ptr = next_wifi.ssid;
+        const char* pass_ptr = next_wifi.password;
+        if (const char* v = jd::findJsonKey(wf, wf_end, EIEIAI_JSON_PSTR("hostname"))) {
+          if (!jd::readJsonString(v, host_buf, sizeof(host_buf))) {
+            out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"config.set\",\"error\":\"invalid_wifi_config\"}\r\n"));
+            return;
+          }
+          host_ptr = host_buf;
+        }
+        if (const char* v = jd::findJsonKey(wf, wf_end, EIEIAI_JSON_PSTR("apSsid"))) {
+          if (!jd::readJsonString(v, ap_ssid_buf, sizeof(ap_ssid_buf))) {
+            out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"config.set\",\"error\":\"invalid_wifi_config\"}\r\n"));
+            return;
+          }
+          ap_ssid_ptr = ap_ssid_buf;
+        }
+        if (const char* v = jd::findJsonKey(wf, wf_end, EIEIAI_JSON_PSTR("apPassword"))) {
+          if (!jd::readJsonString(v, ap_pass_buf, sizeof(ap_pass_buf))) {
+            out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"config.set\",\"error\":\"invalid_wifi_config\"}\r\n"));
+            return;
+          }
+          ap_pass_ptr = ap_pass_buf;
+        }
+        if (const char* v = jd::findJsonKey(wf, wf_end, EIEIAI_JSON_PSTR("ssid"))) {
+          if (!jd::readJsonString(v, ssid_buf, sizeof(ssid_buf))) {
+            out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"config.set\",\"error\":\"invalid_wifi_config\"}\r\n"));
+            return;
+          }
+          ssid_ptr = ssid_buf;
+        }
+        if (const char* v = jd::findJsonKey(wf, wf_end, EIEIAI_JSON_PSTR("password"))) {
+          if (!jd::readJsonString(v, pass_buf, sizeof(pass_buf))) {
+            out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"config.set\",\"error\":\"invalid_wifi_config\"}\r\n"));
+            return;
+          }
+          pass_ptr = pass_buf;
+        }
+        if (!::eieiai::core::setWifiApConfig(next_wifi, host_ptr, ap_ssid_ptr, ap_pass_ptr) ||
+            !::eieiai::core::setWifiCredentials(next_wifi, ssid_ptr, pass_ptr)) {
+          out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"config.set\",\"error\":\"invalid_wifi_config\"}\r\n"));
+          return;
+        }
+      }
+    }
+
     const ConfigError err = cfg_->apply(next, persist);
     if (err != ConfigError::Ok) {
       out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"config.set\",\"error\":\"invalid_config\"}\r\n"));
       return;
+    }
+    if (has_wifi_patch && wifi_) {
+      *wifi_ = next_wifi;
+      if (persist && wifi_save_cb_) {
+        wifi_save_cb_(wifi_save_ctx_);
+      }
+    }
+    if (access_ctrl_) {
+      if (const char* apw = jd::findJsonKey(c_val, c_end, EIEIAI_JSON_PSTR("accessPassword"))) {
+        char pw_buf[33] = {};
+        if (!jd::readJsonString(apw, pw_buf, sizeof(pw_buf)) || !access_ctrl_->setPassword(pw_buf)) {
+          out.appendP(EIEIAI_PSTR("{\"ok\":false,\"cmd\":\"config.set\",\"error\":\"invalid_access_password\"}\r\n"));
+          return;
+        }
+        if (persist && access_ctrl_->on_password_saved) {
+          access_ctrl_->on_password_saved(access_ctrl_->save_ctx);
+        }
+      }
     }
     pen_up_pos_ = static_cast<int32_t>(next.servo.invert_dir ? next.servo.down_pos : next.servo.up_pos);
     pen_down_pos_ = static_cast<int32_t>(next.servo.invert_dir ? next.servo.up_pos : next.servo.down_pos);

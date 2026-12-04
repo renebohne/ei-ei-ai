@@ -111,8 +111,17 @@ inline bool readJsonString(const char* val, char* out, size_t cap) {
   ++val;
   size_t i = 0;
   while (*val != '\0' && *val != '"') {
-    if (*val == '\\' && *(val + 1) != '\0') ++val;
-    if (i + 1 < cap) out[i++] = *val;
+    char ch = *val;
+    if (ch == '\\' && *(val + 1) != '\0') {
+      ++val;
+      switch (*val) {
+        case 'n': ch = '\n'; break;
+        case 'r': ch = '\r'; break;
+        case 't': ch = '\t'; break;
+        default: ch = *val; break;
+      }
+    }
+    if (i + 1 < cap) out[i++] = ch;
     ++val;
   }
   if (*val != '"') return false;
@@ -146,8 +155,17 @@ inline bool readJsonInt(const char* val, int32_t& out) {
 
 /// Parse pin string like "D2", "12", "A6" -> pin number (MegaPi A6 = 60, Uno A0 = 14).
 inline bool parsePinName(const char* val, ::eieiai::core::BoardId board, uint8_t& out) {
-  char buf[8] = {};
+  char buf[12] = {};
   if (!readJsonString(val, buf, sizeof(buf))) return false;
+  if (::eieiai::core::hasI2so(board) &&
+      (buf[0] == 'I' || buf[0] == 'i') && buf[1] == '2' &&
+      (buf[2] == 'S' || buf[2] == 's') && (buf[3] == 'O' || buf[3] == 'o') &&
+      buf[4] == '.') {
+    int32_t n = 0;
+    if (!readJsonInt(buf + 5, n) || n < 0 || n > 31) return false;
+    out = ::eieiai::core::i2soPin(static_cast<uint8_t>(n));
+    return true;
+  }
   if (buf[0] == 'D' || buf[0] == 'd') {
     int32_t n = 0;
     if (!readJsonInt(buf + 1, n) || n < 0 || n > 69) return false;
@@ -250,6 +268,10 @@ class JsonChannel {
       case ::eieiai::core::BoardId::UnoCncV3: return EIEIAI_JSON_PSTR("uno");
       case ::eieiai::core::BoardId::MegaPi: return EIEIAI_JSON_PSTR("megapi");
       case ::eieiai::core::BoardId::Esp32S3: return EIEIAI_JSON_PSTR("esp32s3");
+      case ::eieiai::core::BoardId::Esp32D1R32: return EIEIAI_JSON_PSTR("esp32-d1-r32");
+      case ::eieiai::core::BoardId::SkrPico: return EIEIAI_JSON_PSTR("skr-pico");
+      case ::eieiai::core::BoardId::MksDlc32: return EIEIAI_JSON_PSTR("mks-dlc32");
+      case ::eieiai::core::BoardId::MksTinyBee: return EIEIAI_JSON_PSTR("mks-tinybee");
     }
     return EIEIAI_JSON_PSTR("uno");
   }
@@ -259,6 +281,10 @@ class JsonChannel {
       case ::eieiai::core::BoardId::UnoCncV3: return EIEIAI_JSON_PSTR("atmega328p");
       case ::eieiai::core::BoardId::MegaPi: return EIEIAI_JSON_PSTR("atmega2560");
       case ::eieiai::core::BoardId::Esp32S3: return EIEIAI_JSON_PSTR("esp32s3");
+      case ::eieiai::core::BoardId::Esp32D1R32: return EIEIAI_JSON_PSTR("esp32");
+      case ::eieiai::core::BoardId::SkrPico: return EIEIAI_JSON_PSTR("rp2040");
+      case ::eieiai::core::BoardId::MksDlc32:
+      case ::eieiai::core::BoardId::MksTinyBee: return EIEIAI_JSON_PSTR("esp32");
     }
     return EIEIAI_JSON_PSTR("atmega328p");
   }

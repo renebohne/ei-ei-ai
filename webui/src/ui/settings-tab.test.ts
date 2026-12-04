@@ -77,4 +77,79 @@ describe('createSettingsTab', () => {
       expect(send).toHaveBeenCalledWith('SP,0,150');
     });
   });
+
+  it('shows Wi-Fi & Hostname block only when target supports Wi-Fi and never exposes passwords', async () => {
+    const settings = createDefaultMachineSettings('eieiai');
+    let supported = false;
+    const onSaveWifi = vi.fn().mockResolvedValue(undefined);
+    const tab = createSettingsTab({
+      getSettings: () => settings,
+      onSettingsChange: vi.fn(),
+      getSession: () => null,
+      getWifiInfo: () => ({
+        supported,
+        config: supported
+          ? {
+              hostname: 'eggbot-1',
+              apSsid: 'eggbot-ap',
+              apHasPassword: true,
+              ssid: 'HomeNet',
+              hasPassword: true,
+            }
+          : null,
+      }),
+      onSaveWifi,
+    });
+
+    const wifiCard = tab.element.querySelector<HTMLElement>('[data-role="wifi-card"]')!;
+    expect(wifiCard.style.display).toBe('none');
+
+    supported = true;
+    tab.syncSettingsUI();
+    expect(wifiCard.style.display).toBe('');
+    expect(
+      tab.element.querySelector<HTMLInputElement>('[data-role="wifi-hostname"]')!.value,
+    ).toBe('eggbot-1');
+    expect(
+      tab.element.querySelector<HTMLInputElement>('[data-role="wifi-pass"]')!.value,
+    ).toBe('');
+    expect(
+      tab.element.querySelector<HTMLInputElement>('[data-role="wifi-pass"]')!.placeholder,
+    ).toContain('unchanged');
+
+    // Polling refreshConnectionState() must not clear in-progress SSID/password edits
+    const ssidEl = tab.element.querySelector<HTMLInputElement>('[data-role="wifi-ssid"]')!;
+    const passEl = tab.element.querySelector<HTMLInputElement>('[data-role="wifi-pass"]')!;
+    ssidEl.value = 'MyEditedSsid';
+    passEl.value = 'typing-pass';
+    tab.refreshConnectionState();
+    expect(ssidEl.value).toBe('MyEditedSsid');
+    expect(passEl.value).toBe('typing-pass');
+    ssidEl.value = 'HomeNet';
+    passEl.value = '';
+
+    tab.element.querySelector<HTMLInputElement>('[data-role="wifi-hostname"]')!.value = 'eggbot-2';
+    tab.element.querySelector<HTMLInputElement>('[data-role="wifi-enabled"]')!.checked = false;
+    tab.element.querySelector<HTMLButtonElement>('[data-role="wifi-save-btn"]')!.click();
+    await vi.waitFor(() => {
+      expect(onSaveWifi).toHaveBeenCalledWith({
+        enabled: false,
+        hostname: 'eggbot-2',
+        apSsid: 'eggbot-ap',
+        ssid: 'HomeNet',
+      });
+    });
+
+    tab.syncFromDeviceStatus({
+      motorsEnabled: false,
+      penDown: false,
+      eggSteps: 0,
+      armSteps: 0,
+      wifiMode: 'sta',
+      ip: '192.168.178.42',
+    });
+    expect(
+      tab.element.querySelector<HTMLElement>('[data-role="wifi-live-ip"]')!.textContent,
+    ).toContain('192.168.178.42');
+  });
 });

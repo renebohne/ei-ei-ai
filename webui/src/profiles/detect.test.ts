@@ -64,6 +64,7 @@ import type { Transport } from '../transport/types.js';
 import type { OpenOptions } from '../transport/types.js';
 import {
   detectDevice,
+  detectGrblDevice,
   parseEbbFirmwareVersion,
   UnsupportedEbbFirmwareError,
   DETECTION_TIMING,
@@ -434,5 +435,26 @@ describe('parseEbbFirmwareVersion — the ebb version-line parse (§3.1; feeds t
     expect(parseEbbFirmwareVersion('')).toBeNull();
     expect(parseEbbFirmwareVersion('EB Firmware Version')).toBeNull(); // token missing
     expect(parseEbbFirmwareVersion('EBBv13_and_above EB Firmware Version')).toBeNull(); // token missing
+  });
+
+  it('detectGrblDevice detects FluidNC / grblHAL / Grbl at 115200 baud via $I', async () => {
+    vi.useFakeTimers();
+    try {
+      const mock = new MockTransport([
+        { expect: '$I\n', response: '[VER:3.7 FluidNC v3.7.12]\r\nok\r\n' },
+      ]);
+      const pending = detectGrblDevice(mock);
+      await vi.advanceTimersByTimeAsync(700);
+      await expect(pending).resolves.toEqual({
+        profileId: 'ebb3',
+        identityLine: '[VER:3.7 FluidNC v3.7.12]',
+        baud: 115200,
+        fallback: false,
+        transportKind: 'grbl',
+      });
+      await mock.close();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

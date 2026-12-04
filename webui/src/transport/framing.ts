@@ -126,6 +126,12 @@ export class LineSplitter {
     }
     return lines;
   }
+
+  /** Discard any partial unterminated line (e.g. bootloader noise). */
+  reset(): void {
+    this.pending = [];
+    this.discarding = false;
+  }
 }
 
 /** Wire profile whose response shapes the framer tolerates (§0.3 labels). */

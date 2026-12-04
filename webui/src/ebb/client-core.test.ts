@@ -326,6 +326,32 @@ describe('command/response correlation — send() (issue 018 A1)', () => {
     expect(caught!.kind).toBe('write-failed');
     expect(caught!.command).toBe('QP');
   });
+
+  it('notifies onDisconnect listeners and rejects pendingJson when transport disconnects while idle', async () => {
+    const script: ScriptStep[] = [
+      { expect: '{"cmd":"status"}\n', disconnect: true, delayMs: 10 },
+    ];
+    const { client, mock } = await makeClient('eieiai', script);
+    const onDisconnectCalls: number[] = [];
+    const unsubscribe = client.onDisconnect(() => {
+      onDisconnectCalls.push(1);
+    });
+
+    let caughtJson: unknown;
+    const jsonPromise = client.sendJson({ cmd: 'status' }).catch((err: unknown) => {
+      caughtJson = err;
+    });
+
+    await advance(50);
+    await jsonPromise;
+
+    expect(onDisconnectCalls).toEqual([1]);
+    expect(caughtJson).toBeInstanceOf(EbbCommandError);
+    expect((caughtJson as EbbCommandError).kind).toBe('disconnected');
+    expect(client.state).toBe('error');
+    unsubscribe();
+    await mock.close();
+  });
 });
 
 describe('byte discipline per dialect (issue 018 A2)', () => {

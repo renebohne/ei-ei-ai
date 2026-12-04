@@ -3,6 +3,9 @@
  * Coordinates are in artwork space (origin top-left or centered as specified).
  */
 
+import hersheyFonts from 'hersheytext/hersheytext.min.json';
+import { parsePath, samplePath } from './path.js';
+
 export interface Point2D {
   x: number;
   y: number;
@@ -10,14 +13,114 @@ export interface Point2D {
 
 export type StampKind = 'circle' | 'star' | 'heart' | 'border' | 'grid';
 
-export type StrokeFontId = 'sans' | 'serif' | 'mono' | 'script';
+export type StrokeFontId =
+  | 'sans'
+  | 'serif'
+  | 'mono'
+  | 'script'
+  | 'futural'
+  | 'futuram'
+  | 'timesr'
+  | 'timesi'
+  | 'timesib'
+  | 'timesrb'
+  | 'scripts'
+  | 'scriptc'
+  | 'cursive'
+  | 'gothicger'
+  | 'gothiceng'
+  | 'gothicita'
+  | (string & {});
 
 export const STROKE_FONTS: readonly { id: StrokeFontId; label: string }[] = [
-  { id: 'sans', label: 'Sans (Clean)' },
-  { id: 'serif', label: 'Serif (Classic)' },
-  { id: 'mono', label: 'Mono (Technical)' },
-  { id: 'script', label: 'Script (Italic)' },
+  { id: 'sans', label: 'Sans (Built-in)' },
+  { id: 'serif', label: 'Serif (Built-in)' },
+  { id: 'mono', label: 'Mono (Built-in)' },
+  { id: 'script', label: 'Script (Built-in)' },
+  { id: 'futural', label: 'Hershey Sans (Single-Line)' },
+  { id: 'futuram', label: 'Hershey Sans Medium' },
+  { id: 'timesr', label: 'Hershey Serif' },
+  { id: 'timesi', label: 'Hershey Serif Italic' },
+  { id: 'timesrb', label: 'Hershey Serif Bold' },
+  { id: 'timesib', label: 'Hershey Serif Bold Italic' },
+  { id: 'scripts', label: 'Hershey Script (Cursive)' },
+  { id: 'scriptc', label: 'Hershey Script Bold' },
+  { id: 'cursive', label: 'Hershey Cursive' },
+  { id: 'gothicger', label: 'Hershey Gothic German' },
+  { id: 'gothiceng', label: 'Hershey Gothic English' },
+  { id: 'gothicita', label: 'Hershey Gothic Italian' },
 ];
+
+const HERSHEY_FONT_IDS = new Set<string>([
+  'futural',
+  'futuram',
+  'timesr',
+  'timesi',
+  'timesib',
+  'timesrb',
+  'scripts',
+  'scriptc',
+  'cursive',
+  'gothicger',
+  'gothiceng',
+  'gothicita',
+]);
+
+function hersheyTextToPolylines(
+  text: string,
+  fontId: string,
+  x: number,
+  y: number,
+  fontSize: number,
+): Point2D[][] {
+  const fontData = (hersheyFonts as Record<string, { chars: Array<{ d: string; o: number } | null> }>)[
+    fontId
+  ];
+  if (!fontData?.chars) return [];
+
+  const lines = text.split(/\r?\n/);
+  const out: Point2D[][] = [];
+  const lineHeight = fontSize * 1.35;
+  const scale = fontSize / 21;
+
+  for (let li = 0; li < lines.length; li++) {
+    const line = lines[li] ?? '';
+    if (!line) continue;
+    let cursorX = 0;
+    const lineY = y + li * lineHeight;
+
+    for (const ch of line) {
+      const code = ch.charCodeAt(0) - 33;
+      if (code < 0) {
+        cursorX += 8 * 1.68;
+        continue;
+      }
+      const g = fontData.chars[code];
+      if (!g) {
+        cursorX += 8 * 1.68;
+        continue;
+      }
+      if (g.d) {
+        const parsed = parsePath(g.d);
+        if (parsed.ok) {
+          const subpaths = samplePath(parsed.commands, { tolerance: 0.1 });
+          for (const pts of subpaths) {
+            if (pts.length >= 2) {
+              out.push(
+                pts.map((pt) => ({
+                  x: x + (cursorX + pt.x) * scale,
+                  y: lineY + (pt.y - 1) * scale,
+                })),
+              );
+            }
+          }
+        }
+      }
+      cursorX += (Number(g.o) || 8) * 1.68;
+    }
+  }
+  return out;
+}
 
 /**
  * Minimalist 4x6 single-line Hershey-inspired glyph strokes.
@@ -80,6 +183,9 @@ export function textToPolylines(
   },
 ): Point2D[][] {
   const { x, y, fontSize, font = 'sans' } = options;
+  if (HERSHEY_FONT_IDS.has(font)) {
+    return hersheyTextToPolylines(text, font, x, y, fontSize);
+  }
   const defaultSpacing =
     font === 'mono' ? 0.45 : font === 'script' ? 0.22 : 0.35;
   const letterSpacing = options.letterSpacing ?? defaultSpacing;

@@ -10,6 +10,10 @@ import {
   type StampKind,
   type StrokeFontId,
 } from '../svg/stamps.js';
+import {
+  customFontTextToStrokes,
+  isCustomFontId,
+} from '../svg/custom-fonts.js';
 import type { ArtworkDocument, ArtworkStroke } from './pipeline.js';
 
 export interface BaseLayer {
@@ -20,6 +24,7 @@ export interface BaseLayer {
   mirrorY: boolean;
   rotateDeg: number;
   scale: number;
+  scaleY?: number;
 }
 
 export interface TextLayer extends BaseLayer {
@@ -165,7 +170,7 @@ function transformLayerStrokes(
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
   const sx = (layer.mirrorX ? -1 : 1) * layer.scale;
-  const sy = (layer.mirrorY ? -1 : 1) * layer.scale;
+  const sy = (layer.mirrorY ? -1 : 1) * (layer.scaleY ?? layer.scale);
 
   const mapPoint = (pt: Point2D): Point2D => {
     const dx = (pt.x - cx) * sx;
@@ -201,18 +206,27 @@ export function composeLayersToArtwork(
         ...transformLayerStrokes(layer.strokes, layer, layer.offsetX, layer.offsetY),
       );
     } else if (layer.kind === 'text') {
-      const polys = textToPolylines(layer.text, {
-        x: layer.x,
-        y: layer.y,
-        fontSize: layer.fontSize,
-        font: layer.font,
-      });
-      const raw: ArtworkStroke[] = polys.map((pts) => ({
-        points: pts,
-        color: layer.color,
-        closed: false,
-        filled: false,
-      }));
+      const customStrokes = isCustomFontId(layer.font)
+        ? customFontTextToStrokes(layer.font, layer.text, {
+            x: layer.x,
+            y: layer.y,
+            fontSize: layer.fontSize,
+            color: layer.color,
+          })
+        : null;
+      const raw: ArtworkStroke[] =
+        customStrokes ??
+        textToPolylines(layer.text, {
+          x: layer.x,
+          y: layer.y,
+          fontSize: layer.fontSize,
+          font: layer.font,
+        }).map((pts) => ({
+          points: pts,
+          color: layer.color,
+          closed: false,
+          filled: false,
+        }));
       width = Math.max(width, layer.x + layer.text.length * layer.fontSize);
       height = Math.max(height, layer.y + layer.fontSize * 1.5);
       allStrokes.push(...transformLayerStrokes(raw, layer));

@@ -174,6 +174,9 @@ export class WebSerialTransport implements Transport {
       // §2.5: open and stream, no DTR/bootloader wait — detection
       // (issue 017) owns the post-open timeline.
       await port.open({ baudRate: options.baud });
+      // Assert DTR+RTS together: keeps ESP32 auto-reset circuits (DTR==RTS) out of reset/bootloader
+      // while enabling native USB CDC ports (e.g. RP2040 TinyUSB) that require DTR=true.
+      await port.setSignals?.({ dataTerminalReady: true, requestToSend: true }).catch(() => {});
 
       const reader = port.readable.getReader();
       const listener = (): void => {

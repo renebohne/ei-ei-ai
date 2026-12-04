@@ -63,6 +63,8 @@ export interface ProcessingOptions {
     offsetLonDeg: number;
     offsetLatDeg: number;
     scale: number;
+    scaleX?: number;
+    scaleY?: number;
     rotateDeg: number;
   };
 }
@@ -219,6 +221,8 @@ export function processArtworkToJob(
   const rotRad = (tx.rotateDeg * Math.PI) / 180;
   const cosR = Math.cos(rotRad);
   const sinR = Math.sin(rotRad);
+  const scaleX = tx.scaleX ?? tx.scale;
+  const scaleY = tx.scaleY ?? tx.scale;
 
   const projectedStrokes: ProjectedStroke[] = ordered.map((item) => {
     // Compute shape's uncompensated center longitude so spherical compensation
@@ -228,9 +232,9 @@ export function processArtworkToJob(
       // Normalize centered at (0, 0) in [-0.5 .. 0.5]
       const nx = pt.x / w - 0.5;
       const ny = 0.5 - pt.y / h;
-      // Apply user rotation & scale around artwork center
-      const rx = (nx * cosR - ny * sinR) * tx.scale;
-      const ry = (nx * sinR + ny * cosR) * tx.scale;
+      // Apply user rotation & independent X/Y scale around artwork center
+      const rx = (nx * cosR - ny * sinR) * scaleX;
+      const ry = (nx * sinR + ny * cosR) * scaleY;
       const base = mapNormalizedToSurfaceAngles(rx + 0.5, ry + 0.5, dims);
       const lon = base.lonDeg + tx.offsetLonDeg;
       const lat = Math.max(-85, Math.min(85, base.latDeg + tx.offsetLatDeg));
@@ -358,9 +362,10 @@ export function processArtworkToJob(
       const dArm = targetArm - curArmStepAcc;
 
       if (dEgg !== 0 || dArm !== 0) {
+        const penSpeedScale = Math.max(25, Math.min(200, stroke.pen.speedPct ?? 100)) / 100;
         const dur = Math.max(
           10,
-          Math.round((segDist / Math.max(1, stroke.pen.drawSpeedMmPerSec)) * 1000),
+          Math.round((segDist / Math.max(1, stroke.pen.drawSpeedMmPerSec * penSpeedScale)) * 1000),
         );
         const wire = mapping.toWireSteps(dEgg, dArm);
         commands.push({

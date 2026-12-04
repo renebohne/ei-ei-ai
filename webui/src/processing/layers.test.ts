@@ -93,4 +93,27 @@ describe('artwork layers', () => {
     const moved = moveLayer([t1, s1, svg1], svg1.id, 'up');
     expect(moved.map((l) => l.id)).toEqual([t1.id, svg1.id, s1.id]);
   });
+
+  it('scales Y independently without changing X span when scaleY is set', () => {
+    const svg = createSvgLayer({
+      name: 'box.svg',
+      width: 100,
+      height: 60,
+      strokes: [
+        {
+          points: [
+            { x: 10, y: 10 },
+            { x: 90, y: 50 },
+          ],
+          color: '#111111',
+          closed: false,
+          filled: false,
+        },
+      ],
+    });
+    const scaled = composeLayersToArtwork([{ ...svg, scale: 1, scaleY: 0.5 }], 100, 60);
+    const [p0, p1] = scaled.strokes[0]!.points;
+    expect(p1!.x - p0!.x).toBeCloseTo(80, 5);
+    expect(p1!.y - p0!.y).toBeCloseTo(20, 5);
+  });
 });

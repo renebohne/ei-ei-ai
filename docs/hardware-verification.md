@@ -208,3 +208,54 @@ Recorded on **2026-12-02** against a real Makeblock **MegaPi** (`ATmega2560`, 16
   - `SC,4`/`SC,5` and `servo.invert_dir` applied live to Timer2 PWM.
   - `TIMER1_COMPA_vect` clears `OCIE1A` and re-enables `sei()` during `StepGenerator::next()` math, eliminating servo jitter while stepping.
   - `runHardwarePlot()` paces via `QM` every 4 commands, displays `RUNNING · Motors ON` in the topbar, clears `ESTOP` and returns to `(0,0)` on **Abort**, and avoids double-inverting `motor.invertDirection` when connected to `eieiai`.
+
+---
+
+## 4. Long-Job Soak & Recovery Checks (Issue 036)
+
+- **Firmware 12.5-minute soak (`firmware/test/test_machine/test_machine.cpp`):** `test_twelve_minute_soak_with_pauses_preserves_exact_steps` simulates `2,500` moves × `300 ms` (`750,000 ms` / `12.5 min`) with periodic mid-move `requestPause()` / `resume()` transitions and verifies exact step totals (`pio test -d firmware -e native`: `140/140` passed).
+- **WebUI soak, pause/resume & reconnect (`webui/src/job/long-job-hardening.test.ts`):** verifies a `1,000+` action job through `planJob` + `JobStreamer` (`completed === total`), mid-job `pause()` / `resume()` across `eieiai` and legacy profiles, and mid-job disconnect (`EbbCommandError('SM', 'disconnected', ...)` → `error` state) followed by clean recovery on a fresh client.
+
+---
+
+## 5. Malformed-Input & Fuzz Robustness (Issue 037)
+
+- **SVG fuzz corpus (`webui/src/svg/fuzz.test.ts`):** tests malformed XML, empty/non-SVG roots, `1e308`/`Infinity`/`NaN` coordinates and transforms (`skewX(90)`, `matrix(0,0,0,0,0,0)`), and `10,000`-level nested `<g>` elements (`importSvg` converted to iterative DOM traversal with finite-matrix and finite-point guards).
+- **Serial & streamer robustness (`webui/src/ebb/robustness.test.ts`):** tests wrong-baud binary noise, NULs, `10 KB` overlong lines, `EbbClient` command timeout recovery (`timeout` → `unavailable`), and mid-stream disconnect in `JobStreamer`.
+- **Firmware parser fuzz corpus (`firmware/test/test_ebb_parser/test_ebb_parser.cpp`):** `test_parser_fuzz_corpus_recovers_per_line` verifies per-line recovery after high-bit noise, `200`-byte overlong lines, out-of-range/malformed arguments, and JSON fragments (`pio test -d firmware -e native`: `141/141` passed).
+
+---
+
+## 6. Fast USB Job Upload (Issue 056)
+
+- **115200 baud upgrade:** `eieiai` firmware supports `{"cmd":"baud","rate":115200}` (and `9600`), flushing TX before switching `Serial` baud; WebUI `connect()` automatically upgrades USB `eieiai` sessions that advertise `baud-115200` + `job-storage` to `115200` baud (with automatic `9600` fallback if the USB-UART driver resets on reopen).
+- **Larger ESP32 JSON line & upload chunks:** `kMaxJsonLine` increased to `1280` bytes on `ESP32`, and `uploadEbbJobToDevice` (`webui/src/job/device-job.ts`) uses `450`-char `job.chunk` payloads (~16× faster USB flash upload).
+
+---
+
+## 7. SKR Pico v1.0 (RP2040) Hardware-in-the-Loop Verification (Issue 041)
+
+Recorded on **2026-12-04** against a real **BIGTREETECH SKR Pico v1.0** (`RP2040`, `/dev/cu.usbmodem101`, `9600` baud, `board = bigtreetech_SKR_Pico` in `firmware/platformio.ini`):
+
+- **Build & Flash:** `pio run -d firmware -e skr_pico` succeeded (`RAM: 4.3%`, `Flash: 2.9%`, `61484` bytes); flashed and verified `100% OK` via `picotool load -v -x`.
+- **Serial, Motion, Servo & E-Stop:**
+  - `hello` reported `board:"skr-pico"`, `mcu:"rp2040"`, `capabilities:["json","lookahead","eeprom","baud-115200"]`; `v` reported `EBBv13_and_above Protocol emulated by eieiai V0.1`.
+  - `config.get` returned `D11/D10/D12` (M1), `D6/D5/D7` (M2), `D29` (Servo).
+  - `SM,200,200,150` → `QS` `200,150` → `SM,200,-200,-150` → `QS` `0,0`.
+  - `SP,0,100` → `QP` `0`; `SP,1,100` → `QP` `1`.
+  - Mid-move `ES` (`SM,500,400,0`) aborted cleanly (`1,0,0,278,0`), and `es.clear` restored `IDLE` (`QS` `122,0`).
+- **Portability Proof:** `core/` and `protocol/` remained completely untouched; `pio test -d firmware -e native` passed `142/142`.
+
+---
+
+## 8. Uno & MegaPi Follow-Up HIL + Web Flasher Bundle (2026-12-04)
+
+- **Arduino Uno + CNC Shield v3 (`/dev/cu.usbmodem11101`, `ATmega328P`, `9600` baud):**
+  - `hello` reported `board:"uno"`, `mcu:"atmega328p"`; `config.get` returned `D2/D5/D8` (M1), `D3/D6/D8` (M2), `D4` (Servo).
+  - `SM,200,200,150` → `QS` `200,150` → `SM,200,-200,-150` → `QS` `0,0`; `SP,0,100` → `QP` `0` and `SP,1,100` → `QP` `1`.
+  - Mid-move `ES` (`SM,500,400,200`) aborted (`1,0,0,289,145`), `es.clear` restored `IDLE`, and return move zeroed `QS`.
+  - `20`-move `QM`-paced burst completed with `QS` at `0,0`; `config.set` (`persist:true`, `motor2.invertDirection:true`) survived DTR reset (`configSource:"stored"`) and restored cleanly via `config.reset`.
+- **ESP32 D1 R32 (`/dev/cu.wchusbserial10`):** flashed `esp32_d1_r32` and verified live `9600 → 115200` baud switching via `{"cmd":"baud","rate":115200}`.
+- **WebUI & Web Flasher fixes:**
+  - `WebSerialTransport.open()` asserts `DTR=true, RTS=true` (`webui/src/transport/webserial.ts`) for native USB CDC (RP2040) compatibility while keeping ESP32 auto-reset circuits idle.
+  - `Settings → Connection` displays `Config: <source>` sync status (`webui/src/ui/settings-tab.ts`, `webui/src/ui/shell.ts`), and `webui/public/firmware/` + `manifest.json` were rebuilt across all 7 targets (`uno`, `megapi`, `esp32-d1-r32`, `mks-dlc32`, `mks-tinybee`, `esp32s3`, `skr-pico`).

@@ -19,8 +19,11 @@ describe('stroke-font text & graphic stamps', () => {
     }
   });
 
-  it('supports distinct sans, serif, mono, and script vector stroke fonts', () => {
-    expect(STROKE_FONTS.map((f) => f.id)).toEqual(['sans', 'serif', 'mono', 'script']);
+  it('supports distinct built-in, Hershey, and EMS single-line vector stroke fonts', () => {
+    const ids = STROKE_FONTS.map((f) => f.id);
+    expect(ids).toEqual(
+      expect.arrayContaining(['sans', 'serif', 'mono', 'script', 'futural', 'timesr', 'scripts', 'gothicger']),
+    );
     const outputs = new Map<StrokeFontId, ReturnType<typeof textToPolylines>>();
     for (const { id } of STROKE_FONTS) {
       const polys = textToPolylines('HI', { x: 0, y: 0, fontSize: 16, font: id });

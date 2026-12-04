@@ -1168,6 +1168,52 @@ void test_fault_cycle_preserves_positions() {
   TEST_ASSERT_EQUAL_INT32(-40, m.positionSteps(1));
 }
 
+void test_twelve_minute_soak_with_pauses_preserves_exact_steps() {
+  Machine m;
+  reachIdle(m);
+  m.setMotorsEnabled(true);
+
+  uint32_t now_us = 0;
+  int32_t expected_x = 0;
+  int32_t expected_y = 0;
+  constexpr int kTotalMoves = 2500;  // 2500 * 300ms = 750,000ms (12.5 minutes)
+
+  int enqueued = 0;
+  while (enqueued < kTotalMoves) {
+    if (m.queueDepth() < ActionQueue::kCapacity) {
+      const int32_t dx = (enqueued % 2 == 0) ? 15 : -11;
+      const int32_t dy = (enqueued % 3 == 0) ? 7 : -3;
+      TEST_ASSERT_TRUE(accepted(m.enqueue(makeMove(dx, dy, 300000u))));
+      m.service(now_us);
+      expected_x += dx;
+      expected_y += dy;
+      ++enqueued;
+    } else {
+      now_us += 100000u;  // 100 ms tick
+      m.service(now_us);
+    }
+
+    // Periodic mid-move pause/resume every 500 moves
+    if (enqueued > 0 && enqueued % 500 == 0 && m.state() == MachineState::RUNNING) {
+      TEST_ASSERT_TRUE(m.requestPause());
+      TEST_ASSERT_TRUE(m.state() == MachineState::PAUSED);
+      now_us += 250000u;
+      m.service(now_us);  // time passes while paused; must not lose steps
+      TEST_ASSERT_TRUE(m.resume());
+    }
+  }
+
+  // Drain remaining queued moves
+  while (m.busy()) {
+    now_us += 100000u;
+    m.service(now_us);
+  }
+
+  TEST_ASSERT_TRUE(m.state() == MachineState::IDLE);
+  TEST_ASSERT_EQUAL_INT32(expected_x, m.positionSteps(0));
+  TEST_ASSERT_EQUAL_INT32(expected_y, m.positionSteps(1));
+}
+
 int main() {
   UNITY_BEGIN();
   // A. ActionQueue ring (DEC7)
@@ -1210,5 +1256,7 @@ int main() {
   // K. Safety fault (issue 010 #10)
   RUN_TEST(test_fault_from_running_clears_everything_and_disables_motors);
   RUN_TEST(test_fault_cycle_preserves_positions);
+  // L. 12.5-minute soak with periodic mid-move pause/resume (issue 036)
+  RUN_TEST(test_twelve_minute_soak_with_pauses_preserves_exact_steps);
   return UNITY_END();
 }

@@ -261,6 +261,7 @@ export class EbbClient {
   private penState: PenState = 'up';
   /** The active run, if any — also the single-writer claim on the wire. */
   private run: { readonly ctx: RunContext; readonly promise: Promise<RunResult> } | null = null;
+  private readonly disconnectListeners = new Set<() => void>();
 
   constructor(options: EbbClientOptions) {
     this.transport = options.transport;
@@ -278,6 +279,18 @@ export class EbbClient {
   /** The run-outcome state machine. */
   get state(): ClientState {
     return this.clientState;
+  }
+
+  /** Subscribe to unexpected device disconnect events; returns an unsubscribe callback. */
+  onDisconnect(cb: () => void): () => void {
+    if (this.fatalError?.kind === 'disconnected') {
+      cb();
+      return () => {};
+    }
+    this.disconnectListeners.add(cb);
+    return () => {
+      this.disconnectListeners.delete(cb);
+    };
   }
 
   // --- command/response correlation (A1) ------------------------------------
@@ -338,7 +351,12 @@ export class EbbClient {
    * each); polarity per profile — legacy's params are inverted (SC,5 = up,
    * §3.2b LEGACY DIVERGENCE), ebb/eieiai follow the official SC,4 = up.
    */
-  async configurePen(up: number, down: number): Promise<void> {
+  async configurePen(
+    up: number,
+    down: number,
+    rateUp?: number,
+    rateDown?: number,
+  ): Promise<void> {
     if (this.run !== null) {
       // One writer at a time: the run loop owns the wire while it is active.
       throw new Error(`configurePen() refused while a plot is active (state: ${this.clientState})`);
@@ -348,6 +366,12 @@ export class EbbClient {
     const downWire = inverted ? `SC,4,${down}` : `SC,5,${down}`;
     await this.send(upWire);
     await this.send(downWire);
+    if (rateUp !== undefined) {
+      await this.send(`SC,11,${Math.max(0, Math.round(rateUp))}`);
+    }
+    if (rateDown !== undefined) {
+      await this.send(`SC,12,${Math.max(0, Math.round(rateDown))}`);
+    }
   }
 
   // --- plot control (C6/C7) --------------------------------------------------
@@ -1046,6 +1070,11 @@ export class EbbClient {
         new EbbCommandError(pending.command, 'disconnected', `${message} before "${pending.command}" was answered`),
       );
     }
+    const jsonPendings = this.pendingJson.splice(0);
+    for (const pending of jsonPendings) {
+      if (pending.timer !== null) clearTimeout(pending.timer);
+      pending.reject(new EbbCommandError('', 'disconnected', message));
+    }
     const error = new EbbCommandError(
       pendings.length > 0 ? pendings[0].command : '',
       'disconnected',
@@ -1055,6 +1084,13 @@ export class EbbClient {
     const run = this.run;
     if (run !== null && !run.ctx.settled) {
       this.settleRun(run.ctx, { outcome: 'error', sent: run.ctx.sent, error });
+    }
+    for (const listener of [...this.disconnectListeners]) {
+      try {
+        listener();
+      } catch {
+        // Disconnect listeners must not break remaining subscribers.
+      }
     }
   }
 

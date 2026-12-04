@@ -1,7 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
   createDefaultMachineSettings,
+  createMachineSettingsForProfile,
+  createMotionSettingsPreset,
   degreesToSteps,
+  inferMotionPreset,
+  isEieiaiMachineProfile,
+  isGcodeMachineProfile,
   microstepsPerRev,
   stepsToDegrees,
   effectiveServoPositions,
@@ -57,5 +62,31 @@ describe('machine-settings', () => {
     expect(mapping.eggAxis).toBe('motor2');
     expect(mapping.armAxis).toBe('motor1');
     expect(mapping.toWireSteps(100, 20)).toEqual({ m1: 20, m2: 100 });
+  });
+
+  it('creates tailored MachineSettings for G-Code and eieiai machine profiles', () => {
+    const skr = createMachineSettingsForProfile('grblhal-skr-pico');
+    expect(isGcodeMachineProfile(skr.machineProfile)).toBe(true);
+    expect(isEieiaiMachineProfile(skr.machineProfile)).toBe(false);
+    expect(skr.servo.pin).toBe('GPIO29');
+    expect(skr.gcode?.penMode).toBe('servo-s');
+
+    const megapi = createMachineSettingsForProfile('eieiai-megapi');
+    expect(isEieiaiMachineProfile(megapi.machineProfile)).toBe(true);
+    expect(isGcodeMachineProfile(megapi.machineProfile)).toBe(false);
+    expect(megapi.servo.pin).toBe('A6');
+  });
+
+  it('creates motion presets and infers custom when numeric values are edited', () => {
+    const prec = createMotionSettingsPreset('precision');
+    expect(prec.preset).toBe('precision');
+    expect(prec.maxSpeedSps).toBeLessThan(createMotionSettingsPreset('balanced').maxSpeedSps);
+    expect(inferMotionPreset(prec)).toBe('precision');
+
+    const fast = createMotionSettingsPreset('fast');
+    expect(fast.maxAccelSps2).toBeGreaterThan(createMotionSettingsPreset('balanced').maxAccelSps2);
+    expect(inferMotionPreset(fast)).toBe('fast');
+
+    expect(inferMotionPreset({ ...prec, maxSpeedSps: prec.maxSpeedSps + 1 })).toBe('custom');
   });
 });
