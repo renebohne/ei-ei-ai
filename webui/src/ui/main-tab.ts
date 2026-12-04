@@ -1491,6 +1491,13 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
 
+    let wakeLock: { release: () => Promise<void> } | null = null;
+    try {
+      wakeLock = (await (navigator as { wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen')) ?? null;
+    } catch {
+      // Wake Lock is best-effort (unsupported or denied).
+    }
+
     try {
       const servoPos = effectiveServoPositions(machine.servo);
       const hasRates =
@@ -1556,7 +1563,7 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
             hwStatusOverride = `Swap pen to "${cmd.pen.name}" — click Resume`;
             refreshConnectionState();
             while (plotPaused && !plotAborted) {
-              await new Promise((r) => setTimeout(r, 50));
+              await workerSleep(50);
             }
             if (plotAborted) break;
           }
@@ -1658,6 +1665,7 @@ export function createMainTab(deps: MainTabDeps): MainTabController {
     } catch (err) {
       hwStatusOverride = `Error: ${err instanceof Error ? err.message : String(err)}`;
     } finally {
+      await wakeLock?.release().catch(() => {});
       document.removeEventListener('visibilitychange', onVisibilityChange);
       plotRunning = false;
       plotPaused = false;

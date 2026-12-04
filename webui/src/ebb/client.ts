@@ -63,6 +63,7 @@ import {
   type JsonChannelResponse,
 } from '../profiles/json-channel.js';
 import type { DeviceProfile } from '../profiles/profiles.js';
+import { createBackgroundTimer, type TimerScheduler } from './background-timer.js';
 
 // --- public surface -----------------------------------------------------------
 
@@ -164,6 +165,8 @@ export interface EbbClientOptions {
   profile: DeviceProfile;
   /** A ResponseFramer pre-configured for the dialect (015/016). */
   framing: ResponseFramer;
+  /** Optional timer scheduler (defaults to Worker-backed background-safe timer). */
+  timer?: TimerScheduler;
 }
 
 // --- internal helpers ---------------------------------------------------------
@@ -262,11 +265,13 @@ export class EbbClient {
   /** The active run, if any — also the single-writer claim on the wire. */
   private run: { readonly ctx: RunContext; readonly promise: Promise<RunResult> } | null = null;
   private readonly disconnectListeners = new Set<() => void>();
+  private readonly timer: TimerScheduler;
 
   constructor(options: EbbClientOptions) {
     this.transport = options.transport;
     this.profile = options.profile;
     this.framer = options.framing;
+    this.timer = options.timer ?? createBackgroundTimer();
     this.gated = !options.profile.features.fifo;
     // The client owns response drawing (§2.3): one callback, registered
     // once; correlation works on DeviceResponse objects, never raw lines.
@@ -617,7 +622,7 @@ export class EbbClient {
     const remaining = this.gateUntil - Date.now();
     if (remaining > 0) {
       await new Promise<void>((resolve) => {
-        setTimeout(resolve, remaining);
+        this.timer.setTimeout(resolve, remaining);
       });
     }
   }
@@ -794,7 +799,7 @@ export class EbbClient {
    */
   private scheduleLegacyProof(ctx: RunContext, index: number): void {
     const delay = Math.max(0, this.gateUntil - Date.now());
-    setTimeout(() => {
+    this.timer.setTimeout(() => {
       if (ctx.settled) return;
       ctx.completed += 1;
       ctx.callbacks?.onActionComplete?.(index);
@@ -1053,6 +1058,7 @@ export class EbbClient {
     if (this.clientState !== 'error') {
       this.clientState = 'error';
       this.fatalError = error;
+      this.timer.dispose?.();
     }
   }
 
